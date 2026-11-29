@@ -53,7 +53,6 @@ void AM_Control (player_t *player) // 800004F4
 {
 	int buttons, oldbuttons;
 
-	buttons_t   *cbuttons;
 	fixed_t     block[8];
 	angle_t     angle;
 	fixed_t     fs, fc;
@@ -64,9 +63,8 @@ void AM_Control (player_t *player) // 800004F4
 	if (gamepaused)
         return;
 
-    cbuttons = BT_DATA[0];
-    buttons = ticbuttons[0];
-    oldbuttons = oldticbuttons[0];
+    buttons = ticactions[0];
+    oldbuttons = oldticactions[0];
 
     if (player->playerstate != PST_LIVE)
     {
@@ -74,7 +72,7 @@ void AM_Control (player_t *player) // 800004F4
         return;
     }
 
-    if ((buttons & cbuttons->BT_MAP) && !(oldbuttons & cbuttons->BT_MAP))
+    if ((buttons & VB_MAP) && !(oldbuttons & VB_MAP))
     {
         if(player->automapflags & AF_SUBSEC)
         {
@@ -104,7 +102,7 @@ void AM_Control (player_t *player) // 800004F4
         am_plyblink = -am_plyblink;
     }
 
-    if (!(buttons & cbuttons->BT_USE))
+    if (!(buttons & VB_USE))
     {
         player->automapflags &= ~AF_FOLLOW;
         return;
@@ -152,7 +150,7 @@ void AM_Control (player_t *player) // 800004F4
     scale = (scale / 1500) << 8;
 
     /* Analyze analog stick movement (left / right) */
-	sensitivity = (int)(((buttons & 0xff00) >> 8) << 24) >> 24;
+	sensitivity = (int)(((ticbuttons[0] & 0xff00) >> 8) << 24) >> 24; /* the stick of controller 1 */
 
     if(sensitivity >= PlayDeadzone || sensitivity <= -PlayDeadzone)
     {
@@ -160,7 +158,7 @@ void AM_Control (player_t *player) // 800004F4
     }
 
     /* Analyze analog stick movement (up / down) */
-    sensitivity = (int)((buttons) << 24) >> 24;
+    sensitivity = (int)((ticbuttons[0]) << 24) >> 24;
 
     if(sensitivity >= PlayDeadzone || sensitivity <= -PlayDeadzone)
     {
@@ -188,7 +186,7 @@ void AM_Control (player_t *player) // 800004F4
     }
 
     /* Zoom scale in */
-    if (buttons & PAD_L_TRIG)
+    if (ticbuttons[0] & PAD_L_TRIG)
     {
         player->automapscale -= 32;
 
@@ -197,7 +195,7 @@ void AM_Control (player_t *player) // 800004F4
     }
 
     /* Zoom scale out */
-    if (buttons & PAD_R_TRIG)
+    if (ticbuttons[0] & PAD_R_TRIG)
     {
         player->automapscale += 32;
 
@@ -205,9 +203,9 @@ void AM_Control (player_t *player) // 800004F4
             player->automapscale = MAXSCALE;
     }
 
-    ticbuttons[0] &= ~(cbuttons->BT_LEFT | cbuttons->BT_RIGHT |
-                       cbuttons->BT_FORWARD | cbuttons->BT_BACK |
-                       PAD_L_TRIG | PAD_R_TRIG | 0xffff);
+    /* the map is moved with these, not the player */
+    ticactions[0] &= ~(VB_TURNL | VB_TURNR | VB_FORWARD | VB_BACK | VB_STRAFEL | VB_STRAFER | 0xffff);
+    pa_fwd = pa_strafe = pa_turn = pa_look = 0;
 }
 
 /*

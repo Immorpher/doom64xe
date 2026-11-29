@@ -46,6 +46,8 @@ void D_DoomMain(void) // 800027C0
     ticon = 0;
     ticbuttons[0] = 0;
     oldticbuttons[0] = 0;
+    ticactions[0] = 0;
+    oldticactions[0] = 0;
 
     D_SplashScreen();
 
@@ -236,6 +238,7 @@ int MiniLoop(void(*start)(void), void(*stop)(int), int(*ticker)(void), void(*dra
 
 		// get buttons for next tic
 		oldticbuttons[0] = ticbuttons[0];
+		oldticactions[0] = ticactions[0];
 
 		buttons = I_GetControllerData();
 		ticbuttons[0] = buttons;
@@ -263,6 +266,11 @@ int MiniLoop(void(*start)(void), void(*stop)(int), int(*ticker)(void), void(*dra
                 break;
             }
         }
+
+		/* the actions: from controller 1 (and 2 when it is there) or from the demo */
+		ticactions[0] = I_BuildActions(buttons);
+		if (!demoplayback && (ticactions[0] & VB_MENU))
+			ticbuttons[0] |= PAD_START; /* the menu action of any controller opens the pause menu */
 
 		ticon += vblsinframe[0];
 		if (ticsinframe < (ticon >> 1))
@@ -309,6 +317,7 @@ int MiniLoop(void(*start)(void), void(*stop)(int), int(*ticker)(void), void(*dra
 #endif
 
 	oldticbuttons[0] = ticbuttons[0];
+	oldticactions[0] = ticactions[0];
 
 	return exit;
 }

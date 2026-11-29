@@ -10,26 +10,12 @@ extern void P_RefreshBrightness(void);
 //intermission
 int DrawerStatus;
 
-#define CT_TXT00	"Default: %d"
-#define CT_TXT01	"Right"
-#define CT_TXT02	"Left"
-#define CT_TXT03	"Forward"
-#define CT_TXT04	"Backward"
-#define CT_TXT05	"Attack"
-#define CT_TXT06	"Use"
-#define CT_TXT07	"Map"
-#define CT_TXT08	"Speed"
-#define CT_TXT09	"Strafe On"
-#define CT_TXT10	"Strafe Left"
-#define CT_TXT11	"Strafe Right"
-#define CT_TXT12	"Weapon Backward"
-#define CT_TXT13	"Weapon Forward"
-
-char *ControlText[] =   //8007517C
+/* the 15 actions of the binding menu, in the order of ACT_* (from 1) */
+const char *ActionText[NUMACTIONS - 1] =
 {
-    CT_TXT00, CT_TXT01, CT_TXT02, CT_TXT03, CT_TXT04,
-	CT_TXT05, CT_TXT06, CT_TXT07, CT_TXT08, CT_TXT09,
-	CT_TXT10, CT_TXT11, CT_TXT12, CT_TXT13
+    "Shoot", "Use", "Weapon Up", "Weapon Down", "Menu", "Automap", "Speed",
+    "Forward", "Backward", "Strafe Left", "Strafe Right",
+    "Look Up", "Look Down", "Turn Left", "Turn Right"
 };
 
 #define M_TXT00	"Bindings"
@@ -116,7 +102,7 @@ char *ControlText[] =   //8007517C
 #define M_TXT72 "Save Settings" // Save settings into memory pak slot
 #define M_TXT73 "Vehemence" // Vehemence community map jam
 #define M_TXT74 "Show FPS:" // Frame rate counter
-#define M_TXT75 "Vertical Look:" // Analog stick vertical look
+#define M_TXT75 "Look Mode:" // How the view looks up and down (spring or free)
 
 const char *MenuText[] =   // 8005ABA0
 {
@@ -219,7 +205,7 @@ const menuitem_t Menu_Controls[7] = // Controls menu
     { 68, 102, 80 },    // Autorun
     { 43, 102, 100 },    // Sensitivity
     { 65, 102, 140},    // Deadzone
-    { 75, 102, 160},    // Vertical Look
+    { 75, 102, 160},    // Look Mode
     { 42, 102, 180},    // Defaults
     {  6, 102, 200},    // Return
 };
@@ -356,8 +342,10 @@ boolean BrightBoost = 0; // Brightness boost from the "gamma correct" video mode
 boolean MercilessMenu = false; // Current menu setting for merciless mode, not necessarily enabled in menu
 char TextureFilter = 0; // To have 3-point, nearest, or a combination of filters
 char Autorun = 0; //  To have autorun on, off, or toggle
-boolean VerticalLook = false; // Stick up/down looks up and down (with look spring) instead of moving
+byte LookMode = LOOK_SPRING; // Vertical look: LOOK_SPRING returns to level when released, LOOK_FREE stays
 byte SavedConfig[16]; // For the controller configuration
+byte SavedBinds[16];  // The rest of a settings entry: the second half of the input bindings (see I_EncodeBindings)
+#define SETTINGS_MARK 0xD6 // first byte of an entry that holds settings with input bindings. Entries of a game save start with 0.
 char BloodStyle = 3; // Blood style: red, green, dust, combo
 boolean ColoredHUD = true; // Hud color
 boolean ShowStats = true; // Automap stats
@@ -448,7 +436,7 @@ void M_EncodeConfig(void)
 
 	SavedConfig[3] = (PlayDeadzone>>1) & 0x7; //0-7 - 3 bits
 	SavedConfig[3] += (((HUDMargin-5)/5) & 0x3) << 3; //0-3 - 2 bits
-	SavedConfig[3] += (VerticalLook & 0x1) << 5; // 1 bit
+	SavedConfig[3] += (LookMode & 0x1) << 5; // 1 bit
     SavedConfig[3] += (BloodStyle & 0x3) << 6; //0-3 - 2 bits
 
     SavedConfig[4] = MusVolume & 0x7F; //0-127 - 7 bits
@@ -551,14 +539,14 @@ void M_EncodeConfig(void)
     SavedConfig[15] += (BrightBoost & 0x1) << 7; // 0-1 - 1bit
 }
 
-void M_DecodeConfig()
+void M_DecodeConfig(boolean controls) // controls: settings entries have the controller setup, level saves do not
 {
     unsigned char i;
     int controlKey[13];
 	
     PlayDeadzone = (SavedConfig[3] & 0x7)<<1;
     HUDMargin = ((SavedConfig[3] >> 3) & 0x3)*5 + 5;
-    VerticalLook = (SavedConfig[3] >> 5) & 0x1;
+    LookMode = (SavedConfig[3] >> 5) & 0x1;
     BloodStyle = (SavedConfig[3] >> 6) & 0x3;
 
     MusVolume = SavedConfig[4] & 0x7F;
@@ -573,83 +561,86 @@ void M_DecodeConfig()
     M_SENSITIVITY = SavedConfig[7] & 0x7F;
 	ShowStats = (SavedConfig[7] >> 7) & 0x1;
 
-    controlKey[0] = SavedConfig[8] & 0xF;
-    controlKey[1] = (SavedConfig[8] >> 4) & 0xF;
-    
-    controlKey[2] = SavedConfig[9] & 0xF;
-    controlKey[3] = (SavedConfig[9] >> 4) & 0xF;
-
-    controlKey[4] = SavedConfig[10] & 0xF;
-    controlKey[5] = (SavedConfig[10] >> 4) & 0xF;
-
-    controlKey[6] = SavedConfig[11] & 0xF;
-    controlKey[7] = (SavedConfig[11] >> 4) & 0xF;
-
-    controlKey[8] = SavedConfig[12] & 0xF;
-    controlKey[9] = (SavedConfig[12] >> 4) & 0xF;
-
-    controlKey[10] = SavedConfig[13] & 0xF;
-    controlKey[11] = (SavedConfig[13] >> 4) & 0xF;
-
-    controlKey[12] = SavedConfig[14] & 0xF;
-
-    for (i = 0; i < 13; i++)
+    if (controls)
     {
-        if (controlKey[i] == 0)
+        controlKey[0] = SavedConfig[8] & 0xF;
+        controlKey[1] = (SavedConfig[8] >> 4) & 0xF;
+    
+        controlKey[2] = SavedConfig[9] & 0xF;
+        controlKey[3] = (SavedConfig[9] >> 4) & 0xF;
+
+        controlKey[4] = SavedConfig[10] & 0xF;
+        controlKey[5] = (SavedConfig[10] >> 4) & 0xF;
+
+        controlKey[6] = SavedConfig[11] & 0xF;
+        controlKey[7] = (SavedConfig[11] >> 4) & 0xF;
+
+        controlKey[8] = SavedConfig[12] & 0xF;
+        controlKey[9] = (SavedConfig[12] >> 4) & 0xF;
+
+        controlKey[10] = SavedConfig[13] & 0xF;
+        controlKey[11] = (SavedConfig[13] >> 4) & 0xF;
+
+        controlKey[12] = SavedConfig[14] & 0xF;
+
+        for (i = 0; i < 13; i++)
         {
-            ActualConfiguration[i] = PAD_A;
-        }
-        else if (controlKey[i] == 1)
-        {
-            ActualConfiguration[i] = PAD_B;
-        }
-        else if (controlKey[i] == 2)
-        {
-            ActualConfiguration[i] = PAD_DOWN;
-        }
-        else if (controlKey[i] == 3)
-        {
-            ActualConfiguration[i] = PAD_DOWN_C;
-        }
-        else if (controlKey[i] == 4)
-        {
-            ActualConfiguration[i] = PAD_L_TRIG;
-        }
-        else if (controlKey[i] == 5)
-        {
-            ActualConfiguration[i] = PAD_LEFT;
-        }
-        else if (controlKey[i] == 6)
-        {
-            ActualConfiguration[i] = PAD_LEFT_C;
-        }
-        else if (controlKey[i] == 7)
-        {
-            ActualConfiguration[i] = PAD_R_TRIG;
-        }
-        else if (controlKey[i] == 8)
-        {
-            ActualConfiguration[i] = PAD_RIGHT;
-        }
-        else if (controlKey[i] == 9)
-        {
-            ActualConfiguration[i] = PAD_RIGHT_C;
-        }
-        else if (controlKey[i] == 10)
-        {
-            ActualConfiguration[i] = PAD_START;
-        }
-        else if (controlKey[i] == 11)
-        {
-            ActualConfiguration[i] = PAD_UP;
-        }
-        else if (controlKey[i] == 12)
-        {
-            ActualConfiguration[i] = PAD_UP_C;
-        }
-        else if (controlKey[i] == 13)
-        {
-            ActualConfiguration[i] = PAD_Z_TRIG;
+            if (controlKey[i] == 0)
+            {
+                ActualConfiguration[i] = PAD_A;
+            }
+            else if (controlKey[i] == 1)
+            {
+                ActualConfiguration[i] = PAD_B;
+            }
+            else if (controlKey[i] == 2)
+            {
+                ActualConfiguration[i] = PAD_DOWN;
+            }
+            else if (controlKey[i] == 3)
+            {
+                ActualConfiguration[i] = PAD_DOWN_C;
+            }
+            else if (controlKey[i] == 4)
+            {
+                ActualConfiguration[i] = PAD_L_TRIG;
+            }
+            else if (controlKey[i] == 5)
+            {
+                ActualConfiguration[i] = PAD_LEFT;
+            }
+            else if (controlKey[i] == 6)
+            {
+                ActualConfiguration[i] = PAD_LEFT_C;
+            }
+            else if (controlKey[i] == 7)
+            {
+                ActualConfiguration[i] = PAD_R_TRIG;
+            }
+            else if (controlKey[i] == 8)
+            {
+                ActualConfiguration[i] = PAD_RIGHT;
+            }
+            else if (controlKey[i] == 9)
+            {
+                ActualConfiguration[i] = PAD_RIGHT_C;
+            }
+            else if (controlKey[i] == 10)
+            {
+                ActualConfiguration[i] = PAD_START;
+            }
+            else if (controlKey[i] == 11)
+            {
+                ActualConfiguration[i] = PAD_UP;
+            }
+            else if (controlKey[i] == 12)
+            {
+                ActualConfiguration[i] = PAD_UP_C;
+            }
+            else if (controlKey[i] == 13)
+            {
+                ActualConfiguration[i] = PAD_Z_TRIG;
+            }
         }
     }
 
@@ -1056,6 +1047,7 @@ int M_MenuTicker(void) // 80007E0C
 					MenuCall = M_BindingsDrawer;
 					cursorpos = 0;
 					linepos = 0;
+					M_BindingsStart();
 
 					MiniLoop(M_FadeInStart,M_FadeOutStart,M_BindingsTicker,M_MenuGameDrawer);
 					M_RestoreMenuData(true);
@@ -1788,7 +1780,8 @@ int M_MenuTicker(void) // 80007E0C
 					S_StartSound(NULL, sfx_switch2);
 					M_SENSITIVITY = 27;
 					PlayDeadzone = 10;
-					VerticalLook = false;
+					LookMode = LOOK_SPRING;
+					I_DefaultBindings();
 				}
 				break;
 
@@ -2139,11 +2132,11 @@ int M_MenuTicker(void) // 80007E0C
 				}
 				break;
 				
-			case 75: // Vertical Look
+			case 75: // Look Mode
 				if (truebuttons || ((buttons ^ oldbuttons) && (buttons & (ALL_FORWARD | ALL_BACK))))
 				{
 					S_StartSound(NULL, sfx_switch2);
-					VerticalLook ^= true;
+					LookMode ^= 1;
 					return ga_nothing;
 				}
 				break;
@@ -2605,8 +2598,8 @@ void M_ControlsDrawer(void) // 80009738
             ST_DrawString(item->x + 100, item->y, text, text_alpha | 0xff000000);
         }
 		
-        if (casepos == 75) // Vertical Look
-            ST_DrawString(item->x + 140, item->y, VerticalLook ? "On" : "Off", text_alpha | 0xff000000);
+        if (casepos == 75) // Look Mode
+            ST_DrawString(item->x + 115, item->y, LookMode == LOOK_FREE ? "Free" : "Spring", text_alpha | 0xff000000);
 
         ST_DrawString(item->x, item->y, MenuText[item->casepos], text_alpha | 0xff000000);
         item++;
@@ -3067,6 +3060,19 @@ void M_SavePakStart(void) // 8000A6E8
             {
                 cursorpos = i;
             }
+
+            if (SettingsMode)
+            {
+                // saving settings: start on the entry that holds the settings
+                for (i = 0; i < size; i++)
+                {
+                    if (Pak_Data[i * 32] == SETTINGS_MARK)
+                    {
+                        cursorpos = i;
+                        break;
+                    }
+                }
+            }
         }
     }
     else
@@ -3093,7 +3099,6 @@ int M_SavePakTicker(void) // 8000A804
     unsigned int buttons;
     unsigned int oldbuttons;
     int size;
-	const byte PassSettings[16] = {0,3,31,31,30,0,7,31,31,28,0,15,30,0,7,31}; // Password used to save settings
 
     if ((gamevbls < gametic) && ((gametic & 3U) == 0)) {
         MenuAnimationTic = (MenuAnimationTic + 1) & 7;
@@ -3163,13 +3168,25 @@ int M_SavePakTicker(void) // 8000A804
 
             // save configuration
             M_EncodeConfig();
-            D_memcpy(&Pak_Data[cursorpos * 32], &SavedConfig, 16);
-			
-            // save the next password data in text format
+
 			if (!SettingsMode) // not in settings mode save as normal
+			{
+				// a game save does not hold the controller setup, that is in the settings
+				SavedConfig[0] = SavedConfig[1] = SavedConfig[2] = 0;
+				SavedConfig[8] = SavedConfig[9] = SavedConfig[10] = SavedConfig[11] = SavedConfig[12] = SavedConfig[13] = 0;
+				SavedConfig[14] &= 0xF0;
+				D_memcpy(&Pak_Data[cursorpos * 32], &SavedConfig, 16);
+
+				// save the next password data in text format
 				D_memcpy(&Pak_Data[(cursorpos * 32) + 16], &Passwordbuff, 16);
-			else // use a default settings password
-				D_memcpy(&Pak_Data[(cursorpos * 32) + 16], &PassSettings, 16);
+			}
+			else // settings: the input bindings instead of a password
+			{
+				I_EncodeBindings(SavedConfig, SavedBinds);
+				SavedConfig[0] = SETTINGS_MARK;
+				D_memcpy(&Pak_Data[cursorpos * 32], &SavedConfig, 16);
+				D_memcpy(&Pak_Data[(cursorpos * 32) + 16], &SavedBinds, 16);
+			}
 
             if (I_SavePakFile(File_Num, PFS_WRITE, Pak_Data, Pak_Size) == 0) {
                 last_ticon = ticon;
@@ -3239,7 +3256,10 @@ void M_SavePakDrawer(void) // 8000AB44
 			leveltxt = skilltxt = 0;
 			mercilesstxt = 0;
 			D_memcpy(savedata, &Pak_Data[(i * 32) + 16], 16);
-			if (M_DecodePassword((byte*)&savedata, &leveltxt, &skilltxt, &mercilesstxt, 0) == 0)  {
+			if (Pak_Data[i * 32] == SETTINGS_MARK) { // settings with input bindings
+				sprintf(buffer, "%02d) Settings", i+1);
+			}
+			else if (M_DecodePassword((byte*)&savedata, &leveltxt, &skilltxt, &mercilesstxt, 0) == 0)  {
                 sprintf(buffer, "%02d) no save", i+1);
             }
 			else if (leveltxt == 0) { // Level 0 used to save settings
@@ -3389,6 +3409,21 @@ int M_LoadPakTicker(void) // 8000AFE4
         }
         else
         {
+            if (Pak_Data[cursorpos * 32] == SETTINGS_MARK)
+            {
+                // settings with input bindings: only the settings menu loads these
+                if (SettingsMode)
+                {
+                    D_memcpy(&SavedConfig, &Pak_Data[cursorpos * 32], 16);
+                    D_memcpy(&SavedBinds, &Pak_Data[(cursorpos * 32) + 16], 16);
+                    M_DecodeConfig(true);
+                    I_DecodeBindings(SavedConfig, SavedBinds);
+                    CurPasswordSlot = 0;
+                    return ga_exit;
+                }
+                return ga_nothing;
+            }
+
             // load the password data in text format
             D_memcpy(&Passwordbuff, &Pak_Data[((cursorpos * 32) + 16)], 16);
 
@@ -3399,17 +3434,17 @@ int M_LoadPakTicker(void) // 8000AFE4
             }
 			else if (levelnum == 0 || SettingsMode) // If level number is 0 or settings mode active only load settings
 			{
-				// load configuration
+				// load configuration (an older settings entry holds the controller setup too)
 				D_memcpy(&SavedConfig, &Pak_Data[cursorpos * 32], 16);
-				M_DecodeConfig();
+				M_DecodeConfig(true);
                 CurPasswordSlot = 0;
                 exit = ga_exit;
 			}
             else
             {
-				// load configuration
+				// load configuration, but not the controller setup: that is in the settings
 				D_memcpy(&SavedConfig, &Pak_Data[cursorpos * 32], 16);
-				M_DecodeConfig();
+				M_DecodeConfig(false);
 			
                 doPassword = true;
                 CurPasswordSlot = 16;
@@ -3452,7 +3487,10 @@ void M_LoadPakDrawer(void) // 8000B270
 			leveltxt = skilltxt = 0;
 			mercilesstxt = 0;
 			D_memcpy(savedata, &Pak_Data[(i * 32) + 16], 16);
-			if (M_DecodePassword((byte*)&savedata, &leveltxt, &skilltxt, &mercilesstxt, 0) == 0)  {
+			if (Pak_Data[i * 32] == SETTINGS_MARK) { // settings with input bindings
+				sprintf(buffer, "%02d) Settings", i+1);
+			}
+			else if (M_DecodePassword((byte*)&savedata, &leveltxt, &skilltxt, &mercilesstxt, 0) == 0)  {
                 sprintf(buffer, "%02d) no save", i+1);
             }
 			else if (leveltxt == 0) { // Level 0 used to save settings
@@ -3552,18 +3590,52 @@ void M_CenterDisplayDrawer(void) // 8000B604
     ST_DrawString(-1, 210, "press \x8d to exit", text_alpha | 0xffffff00);
 }
 
-int M_BindingsTicker(void) // 8000B694
+/*
+ * The binding menu: one line per action, the inputs bound to it after its name. A or B on a line
+ * waits for an input of either controller, which then does that action (and no longer what it did
+ * before). C left clears a line. Start leaves.
+ */
+static boolean bind_waiting;    /* a line was picked and waits for an input */
+static byte bind_prev[2 * NUMINPUTS];  /* the inputs that were held at the last tic */
+
+void M_BindingsStart(void)
+{
+    bind_waiting = false;
+    I_PollInputs(bind_prev);
+}
+
+int M_BindingsTicker(void)
 {
     unsigned int buttons;
     unsigned int oldbuttons;
-    int exit;
-    unsigned char i = 0;
+    byte down[2 * NUMINPUTS];
+    int n;
+    int exit = 0;
 
     if ((gamevbls < gametic) && ((gametic & 3U) == 0)) {
         MenuAnimationTic = (MenuAnimationTic + 1) & 7;
     }
 
-    buttons = M_ButtonResponder(ticbuttons[0] & 0xffff);
+    I_PollInputs(down);
+
+    if (bind_waiting)
+    {
+        for (n = 0; n < 2 * NUMINPUTS; n++)
+        {
+            if (down[n] && !bind_prev[n])
+            {
+                I_SetBinding(n, cursorpos + 1);
+                S_StartSound(NULL, sfx_switch2);
+                bind_waiting = false;
+                break;
+            }
+        }
+
+        D_memcpy(bind_prev, down, sizeof(down));
+        return 0;
+    }
+
+    buttons = M_ButtonResponder(ticbuttons[0]);
 
     if (!(buttons & ALL_JPAD))
     {
@@ -3578,27 +3650,18 @@ int M_BindingsTicker(void) // 8000B694
 
             if (buttons & PAD_DOWN)
             {
-                cursorpos += 1;
-                if (cursorpos < 14)
+                if (cursorpos < NUMACTIONS - 2)
+                {
+                    cursorpos += 1;
                     S_StartSound(NULL, sfx_switch1);
-                else
-                    cursorpos = 13;
-
-                if (cursorpos > (linepos + 6))
-                    linepos += 1;
+                }
             }
-            else
+            else if (buttons & PAD_UP)
             {
-                if (buttons & PAD_UP)
+                if (cursorpos > 0)
                 {
                     cursorpos -= 1;
-                    if (cursorpos < 0)
-                        cursorpos = 0;
-                    else
-                        S_StartSound(NULL, sfx_switch1);
-
-                    if (cursorpos < linepos)
-                        linepos -= 1;
+                    S_StartSound(NULL, sfx_switch1);
                 }
             }
         }
@@ -3609,107 +3672,61 @@ int M_BindingsTicker(void) // 8000B694
 
     if (buttons & PAD_START)
     {
+        I_EnsureMenuBound();
         S_StartSound(NULL, sfx_pistol);
         exit = 8;
     }
-    else
+    else if ((buttons & ~oldbuttons) & (PAD_A | PAD_B))
     {
-        if (buttons == oldbuttons)
-            exit = 0;
-        else
-        {
-            if (cursorpos == 0)
-            {
-                if (!(buttons & (PAD_UP|PAD_LEFT)))
-                {
-                    if (buttons & (PAD_DOWN|PAD_RIGHT|ALL_BUTTONS))
-                    {
-                        ConfgNumb += 1;
-                        if(ConfgNumb > 5)
-                            ConfgNumb = 0;
-                    }
-                }
-                else
-                {
-                    if (ConfgNumb == 0)
-                        ConfgNumb = 5;
-					else
-						ConfgNumb -= 1;
-                }
-
-                if ((buttons & (ALL_BUTTONS|ALL_JPAD)) != 0)
-                {
-                    D_memcpy(ActualConfiguration, DefaultConfiguration[ConfgNumb], (13 * sizeof(int)));
-                    S_StartSound(NULL, sfx_switch2);
-                    return 0;
-                }
-            }
-            else // Set Custom Configuration
-            {
-                for (i = 0; i < 13; i++)
-                {
-                    if ((buttons & TempConfiguration[i]) != 0)
-                    {
-                        ActualConfiguration[cursorpos - 1] = TempConfiguration[i];
-                        S_StartSound(NULL,sfx_switch2);
-                        return 0;
-                    }
-                }
-            }
-            exit = 0;
-        }
+        /* wait for the input: what is held now does not count */
+        bind_waiting = true;
+        S_StartSound(NULL, sfx_pistol);
     }
+    else if ((down[IN_CLEFT] && !bind_prev[IN_CLEFT]) || (down[NUMINPUTS + IN_CLEFT] && !bind_prev[NUMINPUTS + IN_CLEFT]))
+    {
+        I_ClearAction(cursorpos + 1);
+        S_StartSound(NULL, sfx_switch2);
+    }
+
+    D_memcpy(bind_prev, down, sizeof(down));
     return exit;
 }
 
-void M_BindingsDrawer(void) // 8000B988
+void M_BindingsDrawer(void)
 {
-    unsigned char i, lpos;
-    char **text;
-    char buffer [44];
+    int i, n, x;
+    int y;
+    int color;
 
     ST_DrawString(-1, 20, "Bindings", text_alpha | 0xff000000);
 
-    if (linepos < (linepos + 7))
+    for (i = 0; i < NUMACTIONS - 1; i++)
     {
-        text = &ControlText[linepos];
-        lpos = linepos;
-        do
+        y = i * 9 + 42;
+
+        /* the picked line blinks while it waits for an input */
+        if (bind_waiting && i == cursorpos && (ticon & 8U))
+            continue;
+
+        ST_Message(44, y, ActionText[i], text_alpha | 0xff000000);
+
+        x = 146;
+        for (n = 0; n < 2 * NUMINPUTS; n++)
         {
-
-			if (lpos > 0)
-			{
-				if(lpos != cursorpos || ((ticon & 8U) == 0))
-				{
-					for (i = 0; i < 13; i++)
-					{
-						if (ActualConfiguration[lpos - 1] == TempConfiguration[i])
-						{
-							break;
-						}
-					}
-					ST_DrawSymbol(60, ((lpos - linepos) * 18) + 58, i + 80, text_alpha | 0xffffff00);
-				}
-			}
-			sprintf(buffer, *text, ConfgNumb + 1);
-    
-
-            ST_DrawString(80, ((lpos - linepos) * 18) + 59, buffer, text_alpha | 0xff000000);
-
-            lpos += 1;
-            text += 1;
-        } while (lpos < (linepos + 7));
+            if (I_GetBinding(n) == i + 1 && x < 290)
+                x += ST_DrawButton(x, y, n / NUMINPUTS, n % NUMINPUTS, text_alpha | 0xffffff00) + 3;
+        }
     }
 
-    if (linepos != 0) {
-        ST_DrawString(80, 41, "\x8f more...", text_alpha | 0xffffff00);
+    ST_DrawSymbol(30, cursorpos * 9 + 40, 78, text_alpha | 0xffffff00);
+
+    if (bind_waiting)
+    {
+        ST_DrawString(-1, 195, "press a button", text_alpha | 0xffffff00);
     }
-
-    if ((linepos + 7) < 14) {
-        ST_DrawString(80, 185, "\x8e more...", text_alpha | 0xffffff00);
+    else
+    {
+        ST_DrawString(-1, 195, "\x8a bind   \x84 clear", text_alpha | 0xffffff00);
     }
-
-    ST_DrawSymbol(23,(cursorpos - linepos) * 0x12 + 0x3b - 9, MenuAnimationTic + 0x46, text_alpha | 0xffffff00);
-
     ST_DrawString(-1, 210, "press \x8d to exit", text_alpha | 0xffffff00);
 }

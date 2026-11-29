@@ -505,8 +505,9 @@ typedef struct player_s
 	fixed_t		deltaviewheight;		/* squat speed */
 	fixed_t		bob;					/* bounded/scaled total momentum */
 	fixed_t     recoilpitch;            /* [D64] new*/
-	angle_t     lookpitch;              /* vertical look: view tilt, positive is up, 0 = level (see VerticalLook) */
+	angle_t     lookpitch;              /* vertical look: view tilt, positive is up, 0 = level (see LookMode) */
 	fixed_t     lookslope;              /* tangent of lookpitch, for aiming */
+	int         lookrate;               /* free look: angle per vbl the view tilts by, applied every frame */
 
 	short			health;					/* only used between levels, mo->health */
 										/* is used during levels	 */
@@ -880,7 +881,9 @@ extern char TextureFilter; // Texture/sky 3-point filtering
 extern int sectorstamp; /* bumped whenever a sector plane may have moved (see r_phase1.c) */
 
 extern char Autorun; // Autorun mode for digital inputs
-extern boolean VerticalLook; // Analog stick up/down looks up and down instead of walking (look spring)
+#define LOOK_SPRING 0
+#define LOOK_FREE   1
+extern byte LookMode; // vertical look: the view springs back to level, or stays where it is
 extern boolean BrightBoost; // Brightness boost from the "gamma correct" video mode
 extern char BloodStyle;	// Blood color option
 extern boolean ColoredHUD; // Colored HUD option
@@ -935,6 +938,7 @@ void M_LoadPakDrawer(void); // 8000B270
 int M_CenterDisplayTicker(void); // 8000B4C4
 void M_CenterDisplayDrawer(void); // 8000B604
 
+void M_BindingsStart(void);
 int M_BindingsTicker(void); // 8000B694
 void M_BindingsDrawer(void); // 8000B988
 
@@ -1374,6 +1378,58 @@ typedef struct
 } buttons_t;
 
 extern buttons_t *BT_DATA[MAXPLAYERS]; // 800A559C
+
+/* Input actions (i_input.c) */
+enum
+{
+    ACT_NONE,
+    ACT_SHOOT, ACT_USE, ACT_WEAPUP, ACT_WEAPDOWN, ACT_MENU, ACT_AUTOMAP, ACT_SPEED,
+    ACT_FORWARD, ACT_BACKWARD, ACT_STRAFEL, ACT_STRAFER,
+    ACT_LOOKUP, ACT_LOOKDOWN, ACT_TURNL, ACT_TURNR,
+    NUMACTIONS
+};
+
+/* the inputs of a controller, in the order of the binding list */
+enum
+{
+    IN_A, IN_B, IN_START, IN_L, IN_R, IN_Z,
+    IN_CUP, IN_CDOWN, IN_CLEFT, IN_CRIGHT,
+    IN_DUP, IN_DDOWN, IN_DLEFT, IN_DRIGHT,
+    IN_AUP, IN_ADOWN, IN_ALEFT, IN_ARIGHT,
+    NUMINPUTS
+};
+
+/* the bit of an action in the word the game reads (ticactions): 1 << (32 - action) */
+#define VB_SHOOT     0x80000000u
+#define VB_USE       0x40000000u
+#define VB_WEAPUP    0x20000000u
+#define VB_MENU      0x08000000u
+#define VB_MAP       0x04000000u
+#define VB_SPEED     0x02000000u
+#define VB_FORWARD   0x01000000u
+#define VB_BACK      0x00800000u
+#define VB_STRAFEL   0x00400000u
+#define VB_STRAFER   0x00200000u
+#define VB_LOOKUP    0x00100000u
+#define VB_LOOKDN    0x00080000u
+#define VB_TURNL     0x00040000u
+#define VB_TURNR     0x00020000u
+#define VB_STRAFEMOD 0x00010000u    /* the strafe key of the controller menu: not an action */
+#define VB_WEAPDN    0x10000000u
+
+extern int ticactions[MAXPLAYERS];
+extern int oldticactions[MAXPLAYERS];
+extern int pa_fwd, pa_strafe, pa_turn, pa_look;
+extern boolean pad2_active;
+int I_BuildActions(int raw);
+void I_PollInputs(byte *down);
+int I_GetBinding(int n);
+void I_SetBinding(int n, int action);
+void I_ClearAction(int action);
+void I_DefaultBindings(void);
+void I_EnsureMenuBound(void);
+void I_EncodeBindings(byte *head, byte *ext);
+void I_DecodeBindings(byte *head, byte *ext);
 
 typedef struct
 {

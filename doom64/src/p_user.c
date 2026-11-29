@@ -325,16 +325,45 @@ void P_PlayerMobjThink (mobj_t *mobj) // 80022060
 
 #define LOOK_MAXANGLE ((int)((ANG90 / 3) * 2)) /* largest look up or down: 60 degrees */
 
+static int look_hold; /* spring: tilt from the look buttons, in angle units */
+static int look_held; /* free: tics the look buttons were held, for the speed up */
+
+/* sets the view tilt and the slope that goes with it */
+static void P_SetLookPitch(player_t *player, int cur)
+{
+    player->lookpitch = (angle_t)cur;
+
+    if (cur == 0)
+        player->lookslope = 0;
+    else
+        player->lookslope = FixedDiv(finesine[(angle_t)cur >> ANGLETOFINESHIFT], finecosine[(angle_t)cur >> ANGLETOFINESHIFT]);
+}
+
+/* Free look turns the view with the frame, like turning: lookrate is the angle per vbl */
+static void P_ApplyLookRate(player_t *player, int vbls)
+{
+    int cur;
+
+    if (!player->lookrate)
+        return;
+
+    cur = (int)player->lookpitch + vbls * player->lookrate;
+
+    if (cur > LOOK_MAXANGLE)
+        cur = LOOK_MAXANGLE;
+    else if (cur < -LOOK_MAXANGLE)
+        cur = -LOOK_MAXANGLE;
+
+    P_SetLookPitch(player, cur);
+}
+
 void P_BuildMove (player_t *player) // 80022154
 {
 	int         speed, sensitivity;
 	int			buttons, oldbuttons;
 	mobj_t		*mo;
-	buttons_t	*cbutton;
-
-	cbutton = BT_DATA[0];
-	buttons = ticbuttons[0];
-	oldbuttons = oldticbuttons[0];
+	buttons = ticactions[0];
+	oldbuttons = oldticactions[0];
 
     player->forwardmove = player->sidemove = player->angleturn = 0;
 
@@ -346,32 +375,32 @@ void P_BuildMove (player_t *player) // 80022154
 				speed = player->speedtoggle == 1;
 				break;
 			case 1:
-				speed = (buttons & cbutton->BT_SPEED) < 1;
+				speed = (buttons & VB_SPEED) < 1;
 				break;
 			case 0:
 			default:
-				speed = (buttons & cbutton->BT_SPEED) > 0;
+				speed = (buttons & VB_SPEED) > 0;
 				break;
 		}
 	}
 	else
 	{
-		speed = (buttons & cbutton->BT_SPEED) > 0;
+		speed = (buttons & VB_SPEED) > 0;
 	}
 	sensitivity = 0;
 
 	/*  */
 	/* forward and backward movement  */
 	/*  */
-	if (cbutton->BT_FORWARD & buttons)
+	if (VB_FORWARD & buttons)
     {
         player->forwardmove = forwardmove[speed];
     }
-    else if (cbutton->BT_BACK & buttons)
+    else if (VB_BACK & buttons)
     {
         player->forwardmove = -forwardmove[speed];
     }
-    else if (!VerticalLook || demoplayback)
+    else if (demoplayback)
     {
         /* Analyze analog stick movement (up / down) */
         sensitivity = (int)((buttons) << 24) >> 24;
@@ -382,51 +411,116 @@ void P_BuildMove (player_t *player) // 80022154
         }
     }
 
+    /* the sticks bound to forward or backward (all 0 in demos) */
+    if (pa_fwd)
+    {
+        if (sensitivity == 0 && !(buttons & (VB_FORWARD | VB_BACK)))
+            sensitivity = pa_fwd; /* like the stick before: turning keeps the run speed while it is pushed */
+        player->forwardmove += (forwardmove[1] * pa_fwd) / 80;
+        if (player->forwardmove > forwardmove[1])
+            player->forwardmove = forwardmove[1];
+        else if (player->forwardmove < -forwardmove[1])
+            player->forwardmove = -forwardmove[1];
+    }
+
     /*
-     * Vertical look with a look spring: the stick up / down sets how far the view is
-     * tilted, and it comes back to level when the stick is released. lookpitch is an
-     * angle (positive is up) used for the view in R_RenderPlayerView, lookslope its
-     * tangent for aiming. Both stay 0 in demos and with the option off, so nothing
-     * else changes.
+     * Vertical look. lookpitch is an angle (positive is up) used for the view in
+     * R_RenderPlayerView, lookslope its tangent for aiming. Both stay 0 in demos.
+     *
+     * Spring (LookMode 0): the look inputs set how far the view is tilted, and it comes back
+     * to level when they are released.
+     * Free (LookMode 1): the look inputs turn the view up and down at half the speed of turning,
+     * with the same sensitivity, and it stays where it is.
      */
     {
         int target = 0;
-        int cur;
+        int cur = (int)player->lookpitch;
 
-        if (VerticalLook && !demoplayback)
+        player->lookrate = 0;
+
+        if (!demoplayback && LookMode == LOOK_FREE)
         {
-            int stick = (int)((buttons) << 24) >> 24;
+            int lt = 0;
 
-            if (stick >= PlayDeadzone || stick <= -PlayDeadzone)
+            look_hold = 0;
+
+            /* the look buttons speed up like the turn buttons do */
+            if (buttons & VB_LOOKUP)
             {
-                target = (LOOK_MAXANGLE / 80) * stick;
+                lt = angleturn[look_held] << 17;
+                if (look_held < SLOWTURNTICS - 1)
+                    look_held++;
+            }
+            else if (buttons & VB_LOOKDN)
+            {
+                lt = -(angleturn[look_held] << 17);
+                if (look_held < SLOWTURNTICS - 1)
+                    look_held++;
+            }
+            else
+            {
+                look_held = 0;
+            }
+
+            if (pa_look)
+                lt += ((((M_SENSITIVITY<<3) + 17) * pa_look) / 80) << 17;
+
+            /* applied every frame, with the turning */
+            player->lookrate = lt / 2;
+        }
+        else
+        {
+            if (!demoplayback)
+            {
+                int stick = pa_look;
+
+                look_held = 0;
+
+                /* the look buttons tilt the view at a steady rate while they are held, and let it
+                   return to level when they are let go, like the stick */
+                if (buttons & VB_LOOKUP)
+                    look_hold += LOOK_MAXANGLE / 24;
+                else if (buttons & VB_LOOKDN)
+                    look_hold -= LOOK_MAXANGLE / 24;
+                else
+                    look_hold /= 2;
+
+                if (look_hold > LOOK_MAXANGLE)
+                    look_hold = LOOK_MAXANGLE;
+                else if (look_hold < -LOOK_MAXANGLE)
+                    look_hold = -LOOK_MAXANGLE;
+
+                if (stick > 80)
+                    stick = 80;
+                else if (stick < -80)
+                    stick = -80;
+
+                target = ((LOOK_MAXANGLE / 80) * stick) + look_hold;
                 if (target > LOOK_MAXANGLE)
                     target = LOOK_MAXANGLE;
                 else if (target < -LOOK_MAXANGLE)
                     target = -LOOK_MAXANGLE;
             }
+            else
+            {
+                look_hold = 0;
+            }
+
+            cur += (target - cur) / 2;
+
+            if (target == 0 && cur < 0x00100000 && cur > -0x00100000) /* under 0.1 degree */
+                cur = 0;
         }
 
-        cur = (int)player->lookpitch;
-        cur += (target - cur) / 2;
-
-        if (target == 0 && cur < 0x00100000 && cur > -0x00100000) /* under 0.1 degree */
-            cur = 0;
-
-        player->lookpitch = (angle_t)cur;
-
-        if (cur == 0)
-            player->lookslope = 0;
-        else
-            player->lookslope = FixedDiv(finesine[(angle_t)cur >> ANGLETOFINESHIFT], finecosine[(angle_t)cur >> ANGLETOFINESHIFT]);
+        P_SetLookPitch(player, cur);
     }
 
 	/*  */
 	/* use two stage accelerative turning on the joypad  */
 	/*  */
-	if (((buttons & cbutton->BT_LEFT) && (oldbuttons & cbutton->BT_LEFT)))
+	if (((buttons & VB_TURNL) && (oldbuttons & VB_TURNL)))
 		player->turnheld++;
-    else if (((buttons & cbutton->BT_RIGHT) && (oldbuttons & cbutton->BT_RIGHT)))
+    else if (((buttons & VB_TURNR) && (oldbuttons & VB_TURNR)))
 		player->turnheld++;
 	else
 		player->turnheld = 0;
@@ -437,22 +531,31 @@ void P_BuildMove (player_t *player) // 80022154
     /*  */
 	/* strafe movement  */
 	/*  */
-	if (buttons & cbutton->BT_STRAFELEFT)
+	if (buttons & VB_STRAFEL)
 	{
 	    player->sidemove -= sidemove[speed];
 	}
-	if (buttons & cbutton->BT_STRAFERIGHT)
+	if (buttons & VB_STRAFER)
 	{
 		player->sidemove += sidemove[speed];
 	}
 
-    if (buttons & cbutton->BT_STRAFE)
+	if (pa_strafe)
 	{
-		if (buttons & cbutton->BT_LEFT)
+		player->sidemove += (sidemove[1] * pa_strafe) / 80;
+		if (player->sidemove > sidemove[1])
+			player->sidemove = sidemove[1];
+		else if (player->sidemove < -sidemove[1])
+			player->sidemove = -sidemove[1];
+	}
+
+    if (buttons & VB_STRAFEMOD)
+	{
+		if (buttons & VB_TURNL)
 		{
             player->sidemove = -sidemove[speed];
 		}
-		else if (buttons & cbutton->BT_RIGHT)
+		else if (buttons & VB_TURNR)
 		{
             player->sidemove = sidemove[speed];
 		}
@@ -472,11 +575,11 @@ void P_BuildMove (player_t *player) // 80022154
         if (sensitivity == 0)
             speed = 0;
 
-        if (cbutton->BT_LEFT & buttons)
+        if (VB_TURNL & buttons)
         {
             player->angleturn =  angleturn[player->turnheld + (speed * SLOWTURNTICS)] << 17;
         }
-        else if (cbutton->BT_RIGHT & buttons)
+        else if (VB_TURNR & buttons)
         {
             player->angleturn = -angleturn[player->turnheld + (speed * SLOWTURNTICS)] << 17;
         }
@@ -491,6 +594,12 @@ void P_BuildMove (player_t *player) // 80022154
                 player->angleturn += (sensitivity / 80) << 17;
             }
         }
+	}
+
+	/* the second controller's turning (a stick or the mouse), the same rate scale as the stick */
+	if (pa_turn)
+	{
+		player->angleturn -= ((((M_SENSITIVITY<<3) + 17) * pa_turn) / 80) << 17;
 	}
 
 	/* */
@@ -648,6 +757,9 @@ void P_CalcHeight (player_t *player) // 80022670
 
 void P_MovePlayer (player_t *player) // 8002282C
 {
+#ifndef FPS60
+	P_ApplyLookRate(player, vblsinframe[0]);
+#endif
 #ifdef FPS60
 	if (demoplayback) /* outside demos, turning and thrust are applied every frame (P_HighFpsPlayerThink) */
 #endif
@@ -684,21 +796,24 @@ void P_MovePlayer (player_t *player) // 8002282C
 */
 
 static int hf_edge;      /* buttons pressed since the last tick (so short taps aren't lost) */
+static int hf_edgea;     /* the same for the actions */
 static int hf_lastticon; /* ticon at the last tick */
 
 void P_HighFpsStart (void)
 {
 	hf_minvbls = 1;
 	hf_edge = 0;
+	hf_edgea = 0;
 	hf_lastticon = ticon;
 }
 
 void P_HighFpsPlayerThink (player_t *player)
 {
-	int      savedvbls, savedbuttons, savedold, tickvbls, v;
+	int      savedvbls, savedbuttons, savedold, savedact, savedoldact, tickvbls, v;
 	mobj_t   *mo = player->mo;
 
 	hf_edge |= ticbuttons[0] & ~oldticbuttons[0];
+	hf_edgea |= ticactions[0] & ~oldticactions[0];
 
 	/* movement, every frame */
 	if (!gamepaused)
@@ -721,6 +836,7 @@ void P_HighFpsPlayerThink (player_t *player)
 			if (!mo->reactiontime)
 			{
 				mo->angle += vblsinframe[0] * player->angleturn;
+				P_ApplyLookRate(player, vblsinframe[0]);
 
 				if (player->onground)
 				{
@@ -745,18 +861,25 @@ void P_HighFpsPlayerThink (player_t *player)
 		savedvbls = vblsinframe[0];
 		savedbuttons = ticbuttons[0];
 		savedold = oldticbuttons[0];
+		savedact = ticactions[0];
+		savedoldact = oldticactions[0];
 
 		/* think like the 30 Hz game: the time since the last tick and the buttons seen since then */
 		vblsinframe[0] = tickvbls;
 		ticbuttons[0] |= hf_edge;
 		oldticbuttons[0] &= ~hf_edge;
+		ticactions[0] |= hf_edgea;
+		oldticactions[0] &= ~hf_edgea;
 
 		P_PlayerThink(player);
 
 		vblsinframe[0] = savedvbls;
 		ticbuttons[0] = savedbuttons;
 		oldticbuttons[0] = savedold;
+		ticactions[0] = savedact;
+		oldticactions[0] = savedoldact;
 		hf_edge = 0;
+		hf_edgea = 0;
 	}
 }
 #endif // FPS60
@@ -775,6 +898,7 @@ void P_DeathThink (player_t *player) // 80022914
 
 	player->lookpitch = 0;
 	player->lookslope = 0;
+	player->lookrate = 0;
 	P_MovePsprites (player);
 
 	/* fall to the ground */
@@ -934,13 +1058,11 @@ void P_PlayerInSpecialSector (player_t *player, sector_t *sec) // 80022B1C
 void P_PlayerThink (player_t *player) // 80022D60
 {
 	int		     buttons, oldbuttons;
-	buttons_t    *cbutton;
 	weapontype_t weapon;
 	sector_t     *sec;
 
-	buttons = ticbuttons[0];
-	oldbuttons = oldticbuttons[0];
-	cbutton = BT_DATA[0];
+	buttons = ticactions[0];
+	oldbuttons = oldticactions[0];
 
 	/* */
 	/* check for weapon change */
@@ -951,7 +1073,7 @@ void P_PlayerThink (player_t *player) // 80022D60
 		if (weapon == wp_nochange)
 			weapon = player->readyweapon;
 
-		if ((buttons & cbutton->BT_WEAPONBACKWARD) && !(oldbuttons & cbutton->BT_WEAPONBACKWARD)) // [Immorpher] Change weapon decriment for easier chainsaw access
+		if ((buttons & VB_WEAPDN) && !(oldbuttons & VB_WEAPDN)) // [Immorpher] Change weapon decriment for easier chainsaw access
 		{
 			if((int)(weapon) >= wp_chainsaw)
 			{
@@ -961,7 +1083,7 @@ void P_PlayerThink (player_t *player) // 80022D60
 			if((int)weapon >= wp_chainsaw)
 				player->pendingweapon = weapon;
 		}
-		else if ((buttons & cbutton->BT_WEAPONFORWARD) && !(oldbuttons & cbutton->BT_WEAPONFORWARD))
+		else if ((buttons & VB_WEAPUP) && !(oldbuttons & VB_WEAPUP))
 		{
 		    if((int)(weapon) < NUMWEAPONS)
             {
@@ -1018,7 +1140,7 @@ void P_PlayerThink (player_t *player) // 80022D60
 		/* check for use */
 		/* */
 
-		if ((buttons & cbutton->BT_USE))
+		if ((buttons & VB_USE))
 		{
 			if (player->usedown == false)
 			{
@@ -1031,7 +1153,7 @@ void P_PlayerThink (player_t *player) // 80022D60
 			player->usedown = false;
         }
 
-		if (buttons & cbutton->BT_ATTACK)
+		if (buttons & VB_SHOOT)
 		{
 			P_SetMobjState(player->mo, S_006);//S_PLAY_ATK1
 			player->attackdown++;
@@ -1041,7 +1163,7 @@ void P_PlayerThink (player_t *player) // 80022D60
 			player->attackdown = 0;
         }
 
-		if (buttons & cbutton->BT_SPEED)
+		if (buttons & VB_SPEED)
 		{
 			if (!demoplayback && Autorun == 2 && player->speeddown == false)
 			{

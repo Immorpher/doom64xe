@@ -152,14 +152,12 @@ void P_RunMobjLate (void)
 
 void P_CheckCheats (void) // 8002187C
 {
-	unsigned int buttons;
 	int exit;
-
-	buttons = ticbuttons[0] & 0xffff0000;
 
 	if (!gamepaused)
     {
-        if ((buttons & PAD_START) && !(oldticbuttons[0] & PAD_START))
+        /* the menu action (the start button unless it was bound elsewhere) pauses */
+        if ((ticactions[0] & VB_MENU) && !(oldticactions[0] & VB_MENU))
         {
             gamepaused = true;
 

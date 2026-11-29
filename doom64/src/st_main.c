@@ -12,6 +12,7 @@ boolean tryopen[6]; // 800A81E0
 spriteN64_t *sfontlump;     // 800A81F8
 spriteN64_t *statuslump;   // 800A81FC
 int symbolslump;    // 800A8204
+int sbuttonlump;    // the small button glyphs
 
 int err_text_x;     // 800A8208
 int err_text_y;     // 800A820C
@@ -126,6 +127,17 @@ static const symboldata_t symboldata[] = // Data for all of the symbol locations
     //{134, 96,   7, 13}, // Right arrow Missing On Doom 64
 };
 
+/* SBUTTON: 22 cells of 8 x 8, 7 x 7 glyphs (the digits are narrower): A, B, C left, C up, C right,
+   C down, D left, D up, D right, D down, L, R, Z, Start, analog left, up, right, down, then 1 to 4 */
+#define SB_DIGIT0 18
+static const symboldata_t sbuttondata[22] =
+{
+    {  0, 0, 7, 7}, {  8, 0, 7, 7}, { 16, 0, 7, 7}, { 24, 0, 7, 7}, { 32, 0, 7, 7}, { 40, 0, 7, 7},
+    { 48, 0, 7, 7}, { 56, 0, 7, 7}, { 64, 0, 7, 7}, { 72, 0, 7, 7}, { 80, 0, 7, 7}, { 88, 0, 7, 7},
+    { 96, 0, 7, 7}, {104, 0, 7, 7}, {112, 0, 7, 7}, {120, 0, 7, 7}, {128, 0, 7, 7}, {136, 0, 7, 7},
+    {144, 0, 4, 7}, {152, 0, 6, 7}, {160, 0, 6, 7}, {168, 0, 6, 7}
+};
+
 const int card_x[6] = {(49 << 2), (60 << 2), (71 << 2), (49 << 2), (60 << 2), (71 << 2)};      // 8005b870
 
 void ST_Init(void) // 80029BA0
@@ -133,6 +145,7 @@ void ST_Init(void) // 80029BA0
   sfontlump = W_CacheLumpName("SFONT",PU_STATIC);
   statuslump = W_CacheLumpName("STATUS",PU_STATIC);
   symbolslump = W_GetNumForName("SYMBOLS");
+  sbuttonlump = W_GetNumForName("SBUTTON");
 }
 
 void ST_InitEveryLevel(void) // 80029C00
@@ -838,15 +851,14 @@ void ST_UpdateFlash(void) // 8002AC30
 	}
 }
 
-void ST_DrawSymbol(int xpos, int ypos, int index, int color) // 8002ADEC
+static void ST_DrawSheet(int lump, const symboldata_t *symbol, int xpos, int ypos, int color)
 {
-    const symboldata_t *symbol;
     gfxN64_t *data;
     int offset;
 
-    data = W_CacheLumpNum(symbolslump, PU_CACHE);
+    data = W_CacheLumpNum(lump, PU_CACHE);
 
-    if (symbolslump != globallump)
+    if (lump != globallump)
     {
         gDPPipeSync(GFX1++);
         gDPSetCycleType(GFX1++, G_CYC_1CYCLE);
@@ -873,7 +885,7 @@ void ST_DrawSymbol(int xpos, int ypos, int index, int color) // 8002ADEC
 
         gDPPipeSync(GFX1++);
 
-        globallump = symbolslump;
+        globallump = lump;
     }
 
     gDPSetPrimColorD64(GFX1++, 0, 0, color)
@@ -881,8 +893,6 @@ void ST_DrawSymbol(int xpos, int ypos, int index, int color) // 8002ADEC
     // Load Image Data
     gDPSetTextureImage(GFX1++, G_IM_FMT_CI, G_IM_SIZ_8b ,
                        data->width, data->texels);
-
-    symbol = &symboldata[index];
 
     // Clip Rectangle From Image
     gDPSetTile(GFX1++, G_IM_FMT_CI, G_IM_SIZ_8b,
@@ -907,6 +917,32 @@ void ST_DrawSymbol(int xpos, int ypos, int index, int color) // 8002ADEC
                 G_TX_RENDERTILE,
                 (symbol->x << 5), (symbol->y << 5),
                 (1 << 10), (1 << 10));
+}
+
+void ST_DrawSymbol(int xpos, int ypos, int index, int color) // 8002ADEC
+{
+    ST_DrawSheet(symbolslump, &symboldata[index], xpos, ypos, color);
+}
+
+/*
+ * A binding of the binding menu: the number of the controller (1 or 2) and the button glyph after
+ * it. input is 0 to 17 (the order of the inputs: A, B, Start, L, R, Z, C up, C down, C left, C right,
+ * D up, D down, D left, D right, analog up, down, left, right). Returns the width drawn.
+ */
+static const byte sbutton_glyph[18] =
+{
+    0, 1, 13, 10, 11, 12, 3, 5, 2, 4, 7, 9, 6, 8, 15, 17, 14, 16
+};
+
+int ST_DrawButton(int xpos, int ypos, int controller, int input, int color)
+{
+    const symboldata_t *d = &sbuttondata[SB_DIGIT0 + controller];
+
+    ST_DrawSheet(sbuttonlump, d, xpos, ypos, color);
+    xpos += d->w + 1;
+    ST_DrawSheet(sbuttonlump, &sbuttondata[sbutton_glyph[input]], xpos, ypos, color);
+
+    return d->w + 1 + 7;
 }
 
 #include "stdarg.h"

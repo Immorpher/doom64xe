@@ -539,7 +539,7 @@ void A_WeaponReady (player_t *player, pspdef_t *psp) // 8001B83C
 	/* check for fire */
 	/* */
 	/* the missile launcher and bfg do not auto fire */
-	if (ticbuttons[0] & BT_DATA[0]->BT_ATTACK)
+	if (ticactions[0] & VB_SHOOT)
 	{
 		P_FireWeapon (player);
 		return;
@@ -571,7 +571,7 @@ void A_ReFire (player_t *player, pspdef_t *psp) // 8001B91C
 	/* */
 	/* check for fire (if a weaponchange is pending, let it go through instead) */
 	/* */
-	if ((ticbuttons[0] & BT_DATA[0]->BT_ATTACK)
+	if ((ticactions[0] & VB_SHOOT)
 	&& player->pendingweapon == wp_nochange && player->health)
 	{
 		player->refire++;
