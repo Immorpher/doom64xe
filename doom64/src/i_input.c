@@ -12,7 +12,8 @@
  * have a controller 1 word, so they are played the old way: the low 16 bits of ticactions are the
  * stick as it was and the buttons are mapped with ActualConfiguration (the layout the demo was
  * recorded with). Out of demos the low 16 bits are 0 and the sticks of both controllers are in
- * pa_fwd, pa_strafe, pa_turn and pa_look, each -127 to 127 (all 0 in demos).
+ * pa_fwd, pa_strafe and pa_look, each -127 to 127, and in pa_turn and pa_lookrate, which are
+ * scaled by the sensitivity of the controller each came from (all 0 in demos).
  */
 
 extern OSContPad    *gamepad_data;
@@ -21,7 +22,7 @@ extern int          ActualConfiguration[13];
 int ticactions[MAXPLAYERS];
 int oldticactions[MAXPLAYERS];
 
-int pa_fwd, pa_strafe, pa_turn, pa_look;
+int pa_fwd, pa_strafe, pa_turn, pa_look, pa_lookrate;
 
 boolean pad2_active;    /* something answers on port 2 */
 
@@ -119,7 +120,8 @@ static void I_ApplyBindings(int c, unsigned int b, int sx, int sy, unsigned int 
 {
     const byte *bind = InputBind[c];
     int mag[4];     /* up, down, left, right of the stick or the mouse movement */
-    int dz = PlayDeadzone;
+    int dz = c ? Pad2Deadzone : PlayDeadzone;
+    int sens = (((c ? Pad2Sensitivity : M_SENSITIVITY) << 3) + 17); /* the turning speed of the stick */
     int i;
 
     for (i = 0; i < 14; i++)
@@ -146,16 +148,19 @@ static void I_ApplyBindings(int c, unsigned int b, int sx, int sy, unsigned int 
         if (!m)
             continue;
 
+        if (m > 127)
+            m = 127;
+
         switch (bind[IN_AUP + i])
         {
         case ACT_FORWARD:   pa_fwd += m;    break;
         case ACT_BACKWARD:  pa_fwd -= m;    break;
         case ACT_STRAFEL:   pa_strafe -= m; break;
         case ACT_STRAFER:   pa_strafe += m; break;
-        case ACT_LOOKUP:    pa_look += m;   break;
-        case ACT_LOOKDOWN:  pa_look -= m;   break;
-        case ACT_TURNL:     pa_turn -= m;   break;
-        case ACT_TURNR:     pa_turn += m;   break;
+        case ACT_LOOKUP:    pa_look += m;   pa_lookrate += m * sens;    break;
+        case ACT_LOOKDOWN:  pa_look -= m;   pa_lookrate -= m * sens;    break;
+        case ACT_TURNL:     pa_turn -= m * sens;    break;
+        case ACT_TURNR:     pa_turn += m * sens;    break;
         case ACT_NONE:      break;
         default:
             /* a button action on an analog input: pressed past a threshold */
@@ -175,7 +180,7 @@ int I_BuildActions(int raw)
     unsigned int v;
     int i;
 
-    pa_fwd = pa_strafe = pa_turn = pa_look = 0;
+    pa_fwd = pa_strafe = pa_turn = pa_look = pa_lookrate = 0;
 
     if (demoplayback)
     {
@@ -202,7 +207,6 @@ int I_BuildActions(int raw)
 
     pa_fwd = I_ClampAxis(pa_fwd);
     pa_strafe = I_ClampAxis(pa_strafe);
-    pa_turn = I_ClampAxis(pa_turn);
     pa_look = I_ClampAxis(pa_look);
 
     return v;

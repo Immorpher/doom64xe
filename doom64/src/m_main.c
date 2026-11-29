@@ -190,49 +190,6 @@ const menuitem_t Menu_MemoryPak[4] = // Memory Pak Menu
     {  6, 102, 200},    // Return
 };
 
-const menuitem_t Menu_Volume[5] = // Audio menu
-{
-    {  7, 102, 60 },    // Music Volume
-    {  8, 102, 100},    // Sound Volume
-    { 39, 102, 140},    // Music (song select)
-    { 12, 102, 170},    // Default Volume
-    {  6, 102, 200},    // Return
-};
-
-const menuitem_t Menu_Controls[7] = // Controls menu
-{
-    {  0, 102, 60 },    // Control bindings
-    { 68, 102, 80 },    // Autorun
-    { 43, 102, 100 },    // Sensitivity
-    { 65, 102, 140},    // Deadzone
-    { 75, 102, 160},    // Look Mode
-    { 42, 102, 180},    // Defaults
-    {  6, 102, 200},    // Return
-};
-
-const menuitem_t Menu_Video[7] =
-{
-    {  9, 102, 60 },    // Brightness
-    { 67, 102, 100 },    // Brightness boost
-    { 32, 102, 120 },    // Center Display
-    { 50, 102, 140},    // Filtering
-    { 59, 102, 160},    // Motion Bob
-    { 66, 102, 180},    // Flash Level
-    {  6, 102, 200},    // Return
-};
-
-const menuitem_t Menu_Display[8] = // 8005AA5C
-{
-    { 33, 102, 60},    // Messages
-    { 34, 102, 80},    // Status Bar
-	{ 60, 102, 100},    // Map Stats
-    { 56, 102, 120},    // Blood Color
-    { 57, 102, 140},    // Colored HUD
-    { 70, 102, 160},    // HUD Margin
-    { 13, 102, 180},    // Default Display
-    {  6, 102, 200},    // Return
-};
-
 const menuitem_t Menu_Game[5] = // 8005AAA4
 {
     { 11, 122, 80 },    // Options
@@ -332,7 +289,9 @@ char SfxVolume = 96;             // Sound effect volume
 char MusVolume = 96;             // Music volume
 char brightness = 60;             // Gradient brightness now adjustable by tracing the circle
 char PlayDeadzone = 10;			// Analog stick deadzone for the gameplay
+char Pad2Deadzone = 10;			// the same for the controller in port 2
 char M_SENSITIVITY = 27;          // Analog stick sensitivity
+char Pad2Sensitivity = 27;        // the same for the controller in port 2
 int	 MotionBob = 0x100003;		// Video motion bob - 16 pixels of bob is 0x100000
 char FlashLevel = 0;				// Flash reduction parameter, 0 is maximum flash brightness
 boolean FeaturesUnlocked = true; // 8005A7D0
@@ -430,9 +389,6 @@ int DefaultConfiguration[6][13] = // 8005A840
 
 void M_EncodeConfig(void)
 {
-    unsigned char i;
-    int controlKey[13];
-
 
 	SavedConfig[3] = (PlayDeadzone>>1) & 0x7; //0-7 - 3 bits
 	SavedConfig[3] += (((HUDMargin-5)/5) & 0x3) << 3; //0-3 - 2 bits
@@ -451,85 +407,12 @@ void M_EncodeConfig(void)
     SavedConfig[7] = M_SENSITIVITY & 0x7F; //0-127 - 7 bits
 	SavedConfig[7] += (ShowStats & 0x1) << 7; // 1 bit
 
-    for (i = 0; i < 13; i++)
-    {
-        if (ActualConfiguration[i] == PAD_A)
-        {
-            controlKey[i] = 0;
-        }
-        else if (ActualConfiguration[i] == PAD_B)
-        {
-            controlKey[i] = 1;
-        }
-        else if (ActualConfiguration[i] == PAD_DOWN)
-        {
-            controlKey[i] = 2;
-        }
-        else if (ActualConfiguration[i] == PAD_DOWN_C)
-        {
-            controlKey[i] = 3;
-        }
-        else if (ActualConfiguration[i] & PAD_L_TRIG)
-        {
-            controlKey[i] = 4;
-        }
-        else if (ActualConfiguration[i] == PAD_LEFT)
-        {
-            controlKey[i] = 5;
-        }
-        else if (ActualConfiguration[i] == PAD_LEFT_C)
-        {
-            controlKey[i] = 6;
-        }
-        else if (ActualConfiguration[i] == PAD_R_TRIG)
-        {
-            controlKey[i] = 7;
-        }
-        else if (ActualConfiguration[i] == PAD_RIGHT)
-        {
-            controlKey[i] = 8;
-        }
-        else if (ActualConfiguration[i] == PAD_RIGHT_C)
-        {
-            controlKey[i] = 9;
-        }
-        else if (ActualConfiguration[i] == PAD_START)
-        {
-            controlKey[i] = 10;
-        }
-        else if (ActualConfiguration[i] == PAD_UP)
-        {
-            controlKey[i] = 11;
-        }
-        else if (ActualConfiguration[i] == PAD_UP_C)
-        {
-            controlKey[i] = 12;
-        }
-        else if (ActualConfiguration[i] == PAD_Z_TRIG)
-        {
-            controlKey[i] = 13;
-        }
-    }
+    /* the bytes of the old controller setup hold the controller settings of port 2 */
+    SavedConfig[8] = Pad2Sensitivity & 0x7F; //0-127 - 7 bits
+    SavedConfig[9] = (Pad2Deadzone>>1) & 0x7; //0-7 - 3 bits
+    SavedConfig[10] = SavedConfig[11] = SavedConfig[12] = SavedConfig[13] = 0;
 
-    SavedConfig[8] = controlKey[0] & 0xF;
-    SavedConfig[8] += (controlKey[1] & 0xF) << 4;
-
-    SavedConfig[9] = controlKey[2] & 0xF;
-    SavedConfig[9] += (controlKey[3] & 0xF) << 4;
-
-    SavedConfig[10] = controlKey[4] & 0xF;
-    SavedConfig[10] += (controlKey[5] & 0xF) << 4;
-
-    SavedConfig[11] = controlKey[6] & 0xF;
-    SavedConfig[11] += (controlKey[7] & 0xF) << 4;
-
-    SavedConfig[12] = controlKey[8] & 0xF;
-    SavedConfig[12] += (controlKey[9] & 0xF) << 4;
-
-    SavedConfig[13] = controlKey[10] & 0xF;
-    SavedConfig[13] += (controlKey[11] & 0xF) << 4;
-
-    SavedConfig[14] = controlKey[12] & 0xF;
+    SavedConfig[14] = 0;
     SavedConfig[14] += (TextureFilter & 0x3) << 4; //0-2
     SavedConfig[14] += (Autorun & 0x3) << 6; //0-2
     
@@ -539,14 +422,23 @@ void M_EncodeConfig(void)
     SavedConfig[15] += (BrightBoost & 0x1) << 7; // 0-1 - 1bit
 }
 
-void M_DecodeConfig(boolean controls) // controls: settings entries have the controller setup, level saves do not
+void M_DecodeConfig(int mode) // mode: 0 level save (no controller settings), 1 older settings entry, 2 settings entry
 {
-    unsigned char i;
-    int controlKey[13];
-	
-    PlayDeadzone = (SavedConfig[3] & 0x7)<<1;
+    if (mode)
+    {
+        PlayDeadzone = (SavedConfig[3] & 0x7)<<1;
+        LookMode = (SavedConfig[3] >> 5) & 0x1;
+        M_SENSITIVITY = SavedConfig[7] & 0x7F;
+        Autorun = (SavedConfig[14] >> 6) & 0x3;
+    }
+
+    if (mode == 2)
+    {
+        Pad2Sensitivity = SavedConfig[8] & 0x7F;
+        Pad2Deadzone = (SavedConfig[9] & 0x7)<<1;
+    }
+
     HUDMargin = ((SavedConfig[3] >> 3) & 0x3)*5 + 5;
-    LookMode = (SavedConfig[3] >> 5) & 0x1;
     BloodStyle = (SavedConfig[3] >> 6) & 0x3;
 
     MusVolume = SavedConfig[4] & 0x7F;
@@ -558,94 +450,9 @@ void M_DecodeConfig(boolean controls) // controls: settings entries have the con
     brightness = SavedConfig[6] & 0x7F;
     enable_statusbar = (SavedConfig[6] >> 7) & 0x1;
 
-    M_SENSITIVITY = SavedConfig[7] & 0x7F;
 	ShowStats = (SavedConfig[7] >> 7) & 0x1;
 
-    if (controls)
-    {
-        controlKey[0] = SavedConfig[8] & 0xF;
-        controlKey[1] = (SavedConfig[8] >> 4) & 0xF;
-    
-        controlKey[2] = SavedConfig[9] & 0xF;
-        controlKey[3] = (SavedConfig[9] >> 4) & 0xF;
-
-        controlKey[4] = SavedConfig[10] & 0xF;
-        controlKey[5] = (SavedConfig[10] >> 4) & 0xF;
-
-        controlKey[6] = SavedConfig[11] & 0xF;
-        controlKey[7] = (SavedConfig[11] >> 4) & 0xF;
-
-        controlKey[8] = SavedConfig[12] & 0xF;
-        controlKey[9] = (SavedConfig[12] >> 4) & 0xF;
-
-        controlKey[10] = SavedConfig[13] & 0xF;
-        controlKey[11] = (SavedConfig[13] >> 4) & 0xF;
-
-        controlKey[12] = SavedConfig[14] & 0xF;
-
-        for (i = 0; i < 13; i++)
-        {
-            if (controlKey[i] == 0)
-            {
-                ActualConfiguration[i] = PAD_A;
-            }
-            else if (controlKey[i] == 1)
-            {
-                ActualConfiguration[i] = PAD_B;
-            }
-            else if (controlKey[i] == 2)
-            {
-                ActualConfiguration[i] = PAD_DOWN;
-            }
-            else if (controlKey[i] == 3)
-            {
-                ActualConfiguration[i] = PAD_DOWN_C;
-            }
-            else if (controlKey[i] == 4)
-            {
-                ActualConfiguration[i] = PAD_L_TRIG;
-            }
-            else if (controlKey[i] == 5)
-            {
-                ActualConfiguration[i] = PAD_LEFT;
-            }
-            else if (controlKey[i] == 6)
-            {
-                ActualConfiguration[i] = PAD_LEFT_C;
-            }
-            else if (controlKey[i] == 7)
-            {
-                ActualConfiguration[i] = PAD_R_TRIG;
-            }
-            else if (controlKey[i] == 8)
-            {
-                ActualConfiguration[i] = PAD_RIGHT;
-            }
-            else if (controlKey[i] == 9)
-            {
-                ActualConfiguration[i] = PAD_RIGHT_C;
-            }
-            else if (controlKey[i] == 10)
-            {
-                ActualConfiguration[i] = PAD_START;
-            }
-            else if (controlKey[i] == 11)
-            {
-                ActualConfiguration[i] = PAD_UP;
-            }
-            else if (controlKey[i] == 12)
-            {
-                ActualConfiguration[i] = PAD_UP_C;
-            }
-            else if (controlKey[i] == 13)
-            {
-                ActualConfiguration[i] = PAD_Z_TRIG;
-            }
-        }
-    }
-
     TextureFilter = (SavedConfig[14] >> 4) & 0x3;
-    Autorun = (SavedConfig[14] >> 6) & 0x3;
 	
     MotionBob = (SavedConfig[15] & 0x7)*0x24925; //0-7
     FlashLevel = (SavedConfig[15] >> 3) & 0x7; //0-7
@@ -1058,16 +865,7 @@ int M_MenuTicker(void) // 80007E0C
 			case 1: // Volume
 				if (truebuttons)
 				{
-					S_StartSound(NULL, sfx_pistol);
-					M_SaveMenuData();
-
-					MenuItem = Menu_Volume;
-					itemlines = 5;
-					MenuCall = M_VolumeDrawer;
-					cursorpos = 0;
-
-					MiniLoop(M_FadeInStart,M_FadeOutStart,M_MenuTicker,M_MenuGameDrawer);
-					M_RestoreMenuData(true);
+					M_SoundMenu();
 					return ga_nothing;
 				}
 				break;
@@ -1075,16 +873,7 @@ int M_MenuTicker(void) // 80007E0C
 			case 2: // Display
 				if (truebuttons)
 				{
-					S_StartSound(NULL, sfx_pistol);
-					M_SaveMenuData();
-
-					MenuItem = Menu_Display;
-					itemlines = 8;
-					MenuCall = M_DisplayDrawer;
-					cursorpos = 0;
-
-					MiniLoop(M_FadeInStart,M_FadeOutStart,M_MenuTicker,M_MenuGameDrawer);
-					M_RestoreMenuData(true);
+					M_DisplayMenu();
 					return ga_nothing;
 				}
 				break;
@@ -1165,75 +954,6 @@ int M_MenuTicker(void) // 80007E0C
 				}
 				break;
 
-			case 7: // Music Volume
-				if (buttons & ALL_FORWARD)
-				{
-					if (MusVolume < 127)
-					{
-						MusVolume += 1;
-						wess_master_mus_vol_set(MusVolume);
-						S_StartSound(NULL, sfx_secmove);
-						return ga_nothing;
-					}
-				}
-				else if (buttons & ALL_BACK)
-				{
-					if (MusVolume > 0)
-					{
-						MusVolume -= 1;
-						wess_master_mus_vol_set(MusVolume);
-						S_StartSound(NULL, sfx_secmove);
-						return ga_nothing;
-					}
-				}
-				break;
-
-			case 8: // Sound Volume
-				if (buttons & ALL_FORWARD)
-				{
-					if (SfxVolume < 127)
-					{
-						SfxVolume += 1;
-						wess_master_sfx_vol_set(SfxVolume);
-						S_StartSound(NULL, sfx_secmove);
-						return ga_nothing;
-					}
-				}
-				else if (buttons & ALL_BACK)
-				{
-					if (SfxVolume > 0)
-					{
-						SfxVolume -= 1;
-						wess_master_sfx_vol_set(SfxVolume);
-						S_StartSound(NULL, sfx_secmove);
-						return ga_nothing;
-					}
-				}
-				break;
-
-			case 9: // Brightness
-				if (buttons & ALL_FORWARD)
-				{
-					if (brightness < 127)
-					{
-						brightness += 1;
-						P_RefreshBrightness();
-						S_StartSound(NULL, sfx_secmove);
-						return ga_nothing;
-					}
-				}
-				else if (buttons & ALL_BACK)
-				{
-					if (brightness > 0)
-					{
-						brightness -= 1;
-						P_RefreshBrightness();
-						S_StartSound(NULL, sfx_secmove);
-						return ga_nothing;
-					}
-				}
-				break;
-
 			case 11: // Options
 				if (truebuttons)
 				{
@@ -1255,38 +975,6 @@ int M_MenuTicker(void) // 80007E0C
 						return ga_nothing;
 
 					return exit;
-				}
-				break;
-
-			case 12: // Default Audio
-				if (truebuttons)
-				{
-					S_StartSound(NULL, sfx_switch2);
-
-					SfxVolume = 100;
-					MusVolume = 100;
-
-					wess_master_mus_vol_set(MusVolume);
-					wess_master_sfx_vol_set(SfxVolume);
-
-					return ga_nothing;
-				}
-				break;
-
-			case 13: // Default Display
-				if (truebuttons)
-				{
-					S_StartSound(NULL, sfx_switch2);
-
-					enable_messages = true;
-					enable_statusbar = true;
-
-					BloodStyle = 3;
-					ColoredHUD = 1;
-					ShowStats = 1;
-					HUDMargin = 20;
-					
-					return ga_nothing;
 				}
 				break;
 
@@ -1608,76 +1296,6 @@ int M_MenuTicker(void) // 80007E0C
 				}
 				break;
 
-			case 32: // Center Display
-				if (truebuttons)
-				{
-					S_StartSound(NULL, sfx_pistol);
-					M_SaveMenuData();
-
-					MenuCall = M_CenterDisplayDrawer;
-
-					MiniLoop(M_FadeInStart,M_FadeOutStart,M_CenterDisplayTicker,M_MenuGameDrawer);
-					M_RestoreMenuData(true);
-
-					return ga_nothing;
-				}
-				break;
-
-			case 33: // Messages
-				if (truebuttons)
-				{
-					S_StartSound(NULL, sfx_switch2);
-					enable_messages ^= true;
-					return ga_nothing;
-				}
-				break;
-
-			case 34: // Status Bar
-				if (truebuttons)
-				{
-					S_StartSound(NULL, sfx_switch2);
-					enable_statusbar ^= true;
-					return ga_nothing;
-				}
-				break;
-
-			case 56: // Blood Style
-				if ((buttons ^ oldbuttons) && (buttons & ALL_FORWARD))
-				{
-					BloodStyle += 1;
-					S_StartSound(NULL, sfx_switch2);
-					
-					if (BloodStyle > 3)
-					{
-						BloodStyle = 0;
-					}
-					
-					return ga_nothing;
-				}
-				else if ((buttons ^ oldbuttons) && (buttons & ALL_BACK))
-				{
-					S_StartSound(NULL, sfx_switch2);
-					if (BloodStyle == 0)
-					{
-						BloodStyle = 3;
-					}
-					else
-					{
-						BloodStyle -= 1;
-					}
-					return ga_nothing;
-				}
-				break;
-
-			case 57: // Colored HUD
-				if (truebuttons)
-				{
-					S_StartSound(NULL, sfx_switch2);
-					ColoredHUD ^= true; // Turn colored HUD on or off
-					return ga_nothing;
-				}
-				break;
-
 			case 35: // LOCK MONSTERS
 				/* Not available in the release code */
 				/*
@@ -1720,89 +1338,11 @@ int M_MenuTicker(void) // 80007E0C
 				}
 				break;
 
-			case 39: // Music (song select in the Volume menu)
-				/* Not available in the release code */
-				/*
-				Reconstructed code in my interpretation
-				*/
-				if (buttons ^ oldbuttons)
-				{
-					if (buttons & PAD_LEFT)
-					{
-						MusicID -= 1;
-						if (MusicID > 0)
-						{
-							S_StartSound(NULL, sfx_switch2);
-							return ga_nothing;
-						}
-						MusicID = 1;
-					}
-					else if (buttons & PAD_RIGHT)
-					{
-						MusicID += 1;
-						if (MusicID <= S_MusicTestMax())
-						{
-							S_StartSound(NULL, sfx_switch2);
-							return ga_nothing;
-						}
-						MusicID = S_MusicTestMax();
-					}
-					else if (buttons & ALL_CBUTTONS)
-					{
-						S_StopMusic();
-						S_StartMusic(MusicID+(NUMSFX-1));
-						return ga_nothing;
-					}
-				}
-				break;
-
-			case 41: // Control Stick
+			case 41: // Controls
 				if (truebuttons)
 				{
-					S_StartSound(NULL, sfx_pistol);
-					M_SaveMenuData();
-
-					MenuItem = Menu_Controls;
-					itemlines = 7;
-					MenuCall = M_ControlsDrawer;
-					cursorpos = 0;
-
-					MiniLoop(M_FadeInStart, M_FadeOutStart, M_MenuTicker, M_MenuGameDrawer);
-					M_RestoreMenuData(true);
-
+					M_ControlsMenu();
 					return ga_nothing;
-				}
-				break;
-
-			case 42: // Default Control Stick
-				if (truebuttons)
-				{
-					S_StartSound(NULL, sfx_switch2);
-					M_SENSITIVITY = 27;
-					PlayDeadzone = 10;
-					LookMode = LOOK_SPRING;
-					I_DefaultBindings();
-				}
-				break;
-
-			case 43: // Sensitivity
-				if (buttons & ALL_FORWARD)
-				{
-					if (M_SENSITIVITY < 127)
-					{
-						M_SENSITIVITY += 1;
-						S_StartSound(NULL, sfx_secmove);
-						return ga_nothing;
-					}
-				}
-				else if (buttons & ALL_BACK)
-				{
-				   if (M_SENSITIVITY > 0)
-					{
-						M_SENSITIVITY -= 1;
-						S_StartSound(NULL, sfx_secmove);
-						return ga_nothing;
-					}
 				}
 				break;
 
@@ -1853,31 +1393,6 @@ int M_MenuTicker(void) // 80007E0C
 				{
 					ShowFPS ^= 1;
 					S_StartSound(NULL, sfx_switch2);
-					return ga_nothing;
-				}
-				break;
-
-			case 50: // Texture Filter
-				if ((buttons ^ oldbuttons) && (buttons & ALL_FORWARD))
-				{
-					TextureFilter += 1;
-					S_StartSound(NULL, sfx_switch2);
-					
-					if (TextureFilter > 2)
-					{
-						TextureFilter = 0;
-					}
-					
-					return ga_nothing;
-				}
-				else if ((buttons ^ oldbuttons) && (buttons & ALL_BACK))
-				{
-					TextureFilter -= 1;
-					S_StartSound(NULL, sfx_switch2);
-					if (TextureFilter < 0)
-					{
-						TextureFilter = 2;
-					}
 					return ga_nothing;
 				}
 				break;
@@ -1960,52 +1475,11 @@ int M_MenuTicker(void) // 80007E0C
 			case 58: // Video
 				if (truebuttons)
 				{
-					S_StartSound(NULL, sfx_pistol);
-					M_SaveMenuData();
-					MenuItem = Menu_Video;
-					itemlines = 7;
-					MenuCall = M_VideoDrawer;
-					cursorpos = 0;
-
-					MiniLoop(M_FadeInStart,M_FadeOutStart,M_MenuTicker,M_MenuGameDrawer);
-					M_RestoreMenuData(true);
-					return ga_nothing;
-				}
-				break;
-								
-			case 59: // Motion bob
-				if ((buttons ^ oldbuttons) && (buttons & ALL_FORWARD))
-				{
-					S_StartSound(NULL, sfx_switch2);
-					if (MotionBob >= 0x100003)
-						MotionBob = 0;
-					else
-						MotionBob += 0x24925;
-					
-					return ga_nothing;
-				}
-				else if ((buttons ^ oldbuttons) && (buttons & ALL_BACK))
-				{
-					S_StartSound(NULL, sfx_switch2);
-					if (MotionBob < 0x24925)
-						MotionBob = 0x100003;
-					else
-						MotionBob -= 0x24925;
-					
+					M_VideoMenu();
 					return ga_nothing;
 				}
 				break;
 
-			case 60: // Show Stats
-				if (truebuttons)
-				{
-					S_StartSound(NULL, sfx_switch2);
-					ShowStats ^= true;
-					
-					return ga_nothing;
-				}
-				break;
-				
 			case 61: // Bonus Pak
 				if (truebuttons)
 				{
@@ -2069,103 +1543,6 @@ int M_MenuTicker(void) // 80007E0C
 				}
 				break;
 				
-			case 65: // Deadzone
-				if ((buttons ^ oldbuttons) && (buttons & ALL_FORWARD))
-				{
-					PlayDeadzone += 2;
-					S_StartSound(NULL, sfx_switch2);
-					
-					if (PlayDeadzone > 14)
-					{
-						PlayDeadzone = 0;
-					}
-					
-					return ga_nothing;
-				}
-				else if ((buttons ^ oldbuttons) && (buttons & ALL_BACK))
-				{
-					PlayDeadzone -= 2;
-					S_StartSound(NULL, sfx_switch2);
-					if (PlayDeadzone < 0)
-					{
-						PlayDeadzone = 14;
-					}
-					return ga_nothing;
-				}
-				break;
-				
-			case 66: // Flash Level - behind the scenes it works in opposite direction than typical
-				if ((buttons ^ oldbuttons) && (buttons & ALL_FORWARD))
-				{
-					FlashLevel -= 1;
-					S_StartSound(NULL, sfx_switch2);
-					if (FlashLevel < 0)
-					{
-						FlashLevel = 7;
-					}
-					return ga_nothing;
-				}
-				else if ((buttons ^ oldbuttons) && (buttons & ALL_BACK))
-				{
-					FlashLevel += 1;
-					S_StartSound(NULL, sfx_switch2);
-					if (FlashLevel > 7)
-					{
-						FlashLevel = 0;
-					}
-					return ga_nothing;
-				}
-				break;		
-
-			case 67: // Brightness Boost
-				if (truebuttons)
-				{
-					S_StartSound(NULL, sfx_switch2);
-					BrightBoost ^= true; // Turn brightness boost on or off
-					
-					if (BrightBoost)
-						osViSetSpecialFeatures(OS_VI_GAMMA_ON|OS_VI_GAMMA_DITHER_ON|OS_VI_DIVOT_OFF|OS_VI_DITHER_FILTER_OFF);
-					else
-						osViSetSpecialFeatures(OS_VI_GAMMA_OFF|OS_VI_GAMMA_DITHER_OFF|OS_VI_DIVOT_OFF|OS_VI_DITHER_FILTER_OFF);
-					
-					return ga_nothing;
-				}
-				break;
-				
-			case 75: // Look Mode
-				if (truebuttons || ((buttons ^ oldbuttons) && (buttons & (ALL_FORWARD | ALL_BACK))))
-				{
-					S_StartSound(NULL, sfx_switch2);
-					LookMode ^= 1;
-					return ga_nothing;
-				}
-				break;
-
-			case 68: // Autorun
-				if ((buttons ^ oldbuttons) && (buttons & ALL_FORWARD))
-				{
-					Autorun += 1;
-					S_StartSound(NULL, sfx_switch2);
-					
-					if (Autorun > 2)
-					{
-						Autorun = 0;
-					}
-					
-					return ga_nothing;
-				}
-				else if ((buttons ^ oldbuttons) && (buttons & ALL_BACK))
-				{
-					Autorun -= 1;
-					S_StartSound(NULL, sfx_switch2);
-					if (Autorun < 0)
-					{
-						Autorun = 2;
-					}
-					return ga_nothing;
-				}
-				break;
-				
 			case 69: // Memory Pak menu
 				if (truebuttons)
 				{
@@ -2182,35 +1559,6 @@ int M_MenuTicker(void) // 80007E0C
 					return ga_nothing;
 				}
 				break;
-				
-			case 70: // HUD Margin - Increments by 5
-				if ((buttons ^ oldbuttons) && (buttons & ALL_FORWARD))
-				{
-					S_StartSound(NULL, sfx_switch2);
-					if (HUDMargin > 15)
-					{
-						HUDMargin = 5;
-					}
-					else
-					{
-						HUDMargin += 5;
-					}
-					return ga_nothing;
-				}
-				else if ((buttons ^ oldbuttons) && (buttons & ALL_BACK))
-				{
-					S_StartSound(NULL, sfx_switch2);
-					if (HUDMargin < 10)
-					{
-						HUDMargin = 20;
-					}
-					else
-					{
-						HUDMargin -= 5;
-					}
-					return ga_nothing;
-				}
-				break;	
 				
 			case 71: // Load Settings
 				if (truebuttons)
@@ -2516,36 +1864,6 @@ void M_FeaturesDrawer(void) // 800091C0
     ST_DrawSymbol(MenuItem->x -10, MenuItem[cursorpos].y -2, 78, text_alpha | 0xffffff00);
 }
 
-void M_VolumeDrawer(void) // 800095B4
-{
-    const menuitem_t *item;
-    unsigned char i;
-    char textbuff[32];
-
-    ST_DrawString(-1, 20, "Sound", text_alpha | 0xff000000);
-    item = Menu_Volume;
-
-    for(i = 0; i < itemlines; i++)
-    {
-        if (item->casepos == 39) /* Music: label with the song number one space after the colon */
-        {
-            sprintf(textbuff, "%s %d", MenuText[39], MusicID);
-            ST_DrawString(item->x, item->y, textbuff, text_alpha | 0xff000000);
-        }
-        else
-            ST_DrawString(item->x, item->y, MenuText[item->casepos], text_alpha | 0xff000000);
-        item++;
-    }
-
-    ST_DrawSymbol(MenuItem->x - 37, MenuItem[cursorpos].y - 9, MenuAnimationTic + 70, text_alpha | 0xffffff00);
-
-    ST_DrawSymbol(102, 80, 68, text_alpha | 0xffffff00);
-    ST_DrawSymbol(((101*MusVolume)>>7) + 103, 80, 69, text_alpha | 0xffffff00);
-
-    ST_DrawSymbol(102, 120, 68, text_alpha | 0xffffff00);
-    ST_DrawSymbol(((101*SfxVolume)>>7) + 103, 120, 69, text_alpha | 0xffffff00);
-}
-
 void M_MemoryPakDrawer(void) // 800095B4
 {
     const menuitem_t *item;
@@ -2561,185 +1879,6 @@ void M_MemoryPakDrawer(void) // 800095B4
     }
 
     ST_DrawSymbol(MenuItem->x - 37, MenuItem[cursorpos].y - 9, MenuAnimationTic + 70, text_alpha | 0xffffff00);
-}
-
-void M_ControlsDrawer(void) // 80009738
-{
-    char *text;
-    const menuitem_t *item;
-    unsigned char i, casepos;
-
-    ST_DrawString(-1, 20, "Controls", text_alpha | 0xff000000);
-
-    item = Menu_Controls;
-
-    for(i = 0; i < itemlines; i++)
-    {
-		casepos = item->casepos;
-		if (casepos == 65) { // Deadzone
-            ST_DrawNumber(item->x + 110, item->y, PlayDeadzone>>1, 0, text_alpha | 0xff000000);
-        }
-		
-        if (casepos == 68) // Autorun
-        {
-			switch (Autorun)
-			{
-				case 2:
-					text = "Toggle";
-					break;
-				case 1:
-					text = "On";
-					break;
-				case 0:
-				default:
-					text = "Off";
-					break;
-			}
-            ST_DrawString(item->x + 100, item->y, text, text_alpha | 0xff000000);
-        }
-		
-        if (casepos == 75) // Look Mode
-            ST_DrawString(item->x + 115, item->y, LookMode == LOOK_FREE ? "Free" : "Spring", text_alpha | 0xff000000);
-
-        ST_DrawString(item->x, item->y, MenuText[item->casepos], text_alpha | 0xff000000);
-        item++;
-    }
-
-    ST_DrawSymbol(MenuItem->x - 37, MenuItem[cursorpos].y - 9, MenuAnimationTic + 70, text_alpha | 0xffffff00);
-
-    ST_DrawSymbol(102,120,68,text_alpha | 0xffffff00);
-    ST_DrawSymbol(((101*M_SENSITIVITY)>>7) + 103, 120, 69, text_alpha | 0xffffff00);
-}
-
-void M_VideoDrawer(void) // [Immorpher] Video menu for additional options
-{
-    char *text;
-    const menuitem_t *item;
-    unsigned char i, casepos;
-
-    ST_DrawString(-1, 20, "Video", text_alpha | 0xff000000);
-
-    item = Menu_Video;
-
-    for(i = 0; i < itemlines; i++)
-    {
-        casepos = item->casepos;
-
-        if (casepos == 50) // Texture filtering
-        {
-            switch (TextureFilter)
-            {
-                case 2:
-                    text = "Sky";
-                    break;
-                case 1:
-                    text = "Off";
-                    break;
-                case 0:
-                default:
-                    text = "On";
-                    break;
-            }
-        }
-		else if (casepos == 67) // Bright Boost
-        {
-            text = BrightBoost ? "On" : "Off";
-        }
-        else
-        {
-            text = NULL;
-        }
-
-        if (text)
-            ST_DrawString(item->x + 140, item->y, text, text_alpha | 0xff000000);
-		
-		if (casepos == 59) { // draw motion bob number
-			ST_DrawNumber(item->x + 147, item->y, MotionBob/0x24925, 0, text_alpha | 0xff000000);
-		}
-		
-		if (casepos == 66) { // draw flash level number
-			ST_DrawNumber(item->x + 147, item->y, 7 - FlashLevel, 0, text_alpha | 0xff000000);
-		}
-
-        ST_DrawString(item->x, item->y, MenuText[casepos], text_alpha | 0xff000000);
-
-        item++;
-    }
-
-	// Brightness slider
-    ST_DrawSymbol(102, 80, 68, text_alpha | 0xffffff00);
-    ST_DrawSymbol(((101*brightness)>>7) + 103, 80, 69, text_alpha | 0xffffff00);
-
-    ST_DrawSymbol(Menu_Video[0].x - 37, Menu_Video[cursorpos].y - 9, MenuAnimationTic + 70, text_alpha | 0xffffff00);
-}
-
-void M_DisplayDrawer(void) // 80009884
-{
-    char *text;
-    const menuitem_t *item;
-    unsigned char i, casepos;
-
-    ST_DrawString(-1, 20, "Display", text_alpha | 0xff000000);
-
-    item = Menu_Display;
-
-    for(i = 0; i < 8; i++)
-    {
-        casepos = item->casepos;
-		
-		if (casepos == 70) { // HUD Margin
-            ST_DrawNumber(item->x + 147, item->y, HUDMargin/5, 0, text_alpha | 0xff000000);
-        }
-
-        if (casepos == 33) // Messages:
-        {
-            text = enable_messages ? "On" : "Off";
-        }
-        else if (casepos == 34) // Status Bar:
-        {
-            text = enable_statusbar ? "On" : "Off";
-        }
-		else if (casepos == 60) // Show automap stats
-        {
-            text = ShowStats ? "On" : "Off";
-        }
-        else if (casepos == 56) // BloodStyle
-        {
-			switch (BloodStyle)
-            {
-                case 3:
-                    text = "Combo";
-                    break;
-                case 2:
-                    text = "Dust";
-                    break;
-                case 1:
-                    text = "Green";
-                    break;
-                case 0:
-                default:
-                    text = "Red";
-                    break;
-            }
-        }
-        else if (casepos == 57) // Colored HUD
-        {
-            text = ColoredHUD ? "On" : "Off";
-        }
-        else
-        {
-            text = NULL;
-        }
-
-        if (text)
-            ST_DrawString(item->x + 140, item->y, text, text_alpha | 0xff000000);
-
-        ST_DrawString(item->x, item->y, MenuText[casepos], text_alpha | 0xff000000);
-
-        item++;
-    }
-
-    ST_DrawSymbol(Menu_Display[0].x - 37, Menu_Display[cursorpos].y - 9, MenuAnimationTic + 70, text_alpha | 0xffffff00);
 }
 
 void M_DrawBackground(int x, int y, int color, char *name) // 80009A68
@@ -3416,7 +2555,7 @@ int M_LoadPakTicker(void) // 8000AFE4
                 {
                     D_memcpy(&SavedConfig, &Pak_Data[cursorpos * 32], 16);
                     D_memcpy(&SavedBinds, &Pak_Data[(cursorpos * 32) + 16], 16);
-                    M_DecodeConfig(true);
+                    M_DecodeConfig(2);
                     I_DecodeBindings(SavedConfig, SavedBinds);
                     CurPasswordSlot = 0;
                     return ga_exit;
@@ -3436,7 +2575,7 @@ int M_LoadPakTicker(void) // 8000AFE4
 			{
 				// load configuration (an older settings entry holds the controller setup too)
 				D_memcpy(&SavedConfig, &Pak_Data[cursorpos * 32], 16);
-				M_DecodeConfig(true);
+				M_DecodeConfig(1);
                 CurPasswordSlot = 0;
                 exit = ga_exit;
 			}
@@ -3444,7 +2583,7 @@ int M_LoadPakTicker(void) // 8000AFE4
             {
 				// load configuration, but not the controller setup: that is in the settings
 				D_memcpy(&SavedConfig, &Pak_Data[cursorpos * 32], 16);
-				M_DecodeConfig(false);
+				M_DecodeConfig(0);
 			
                 doPassword = true;
                 CurPasswordSlot = 16;
@@ -3729,4 +2868,611 @@ void M_BindingsDrawer(void)
         ST_DrawString(-1, 195, "\x8a bind   \x84 clear", text_alpha | 0xffffff00);
     }
     ST_DrawString(-1, 210, "press \x8d to exit", text_alpha | 0xffffff00);
+}
+
+/*
+ * Small font menus. The lines are SFONT text and each is a number, a choice, an action or the way
+ * back, described by a table. The menu gives the callbacks that read and write the value of a line
+ * (by its id) and run its action. SM_TEST is a number picked with left and right, which any other
+ * button then plays (action), like the music and sound tests.
+ */
+enum { SM_NUMBER, SM_CHOICE, SM_ACTION, SM_RETURN, SM_TEST };
+
+typedef struct
+{
+    const char *name;
+    byte type;
+    byte id;                /* what the callbacks get */
+    short min, max;         /* SM_NUMBER: the range. SM_CHOICE: the choices are 0 to max */
+    const char **choices;   /* SM_CHOICE: the text of each */
+} smitem_t;
+
+typedef struct
+{
+    const char *title;
+    const smitem_t *items;
+    int numitems;
+    int (*get)(int id);
+    void (*set)(int id, int value);
+    void (*action)(int id);
+    int (*limit)(int id);   /* the largest number of a line when it is not fixed, or 0 for the table's (may be NULL) */
+    short x;                /* the text of the lines */
+    short valuex;           /* the values */
+} smmenu_t;
+
+#define SM_TOP      54
+#define SM_SPACING  12
+
+static const smmenu_t *sm_menu;
+static int sm_dir;          /* -1 or 1 while a number is changed by holding left or right */
+static int sm_rep;          /* time (vbls) until it changes again */
+static boolean sm_first;
+
+static void M_SmallNumber(char *buf, int v)
+{
+    char tmp[8];
+    int n = 0, i = 0;
+
+    if (v < 0)
+    {
+        buf[i++] = '-';
+        v = -v;
+    }
+    do
+    {
+        tmp[n++] = '0' + (v % 10);
+        v /= 10;
+    } while (v);
+    while (n)
+        buf[i++] = tmp[--n];
+    buf[i] = 0;
+}
+
+static int M_SmallTicker(void)
+{
+    unsigned int buttons, oldbuttons, edge;
+    const smitem_t *item;
+    int v, cur, step, max;
+
+    buttons = M_ButtonResponder(ticbuttons[0]);
+    oldbuttons = oldticbuttons[0] & 0xffff0000;
+    edge = (buttons ^ oldbuttons) & buttons;
+
+    if ((buttons & PAD_START) && !(oldticbuttons[0] & PAD_START))
+    {
+        S_StartSound(NULL, sfx_pistol);
+        return ga_exit;
+    }
+
+    /* up and down */
+    if (!(buttons & ALL_JPAD))
+    {
+        m_vframe1 = 0;
+    }
+    else
+    {
+        m_vframe1 = m_vframe1 - vblsinframe[0];
+        if (m_vframe1 <= 0)
+        {
+            m_vframe1 = 0xf;
+
+            if (buttons & PAD_DOWN)
+            {
+                cursorpos += 1;
+                if (cursorpos >= sm_menu->numitems)
+                    cursorpos = 0;
+                S_StartSound(NULL, sfx_switch1);
+            }
+            else if (buttons & PAD_UP)
+            {
+                cursorpos -= 1;
+                if (cursorpos < 0)
+                    cursorpos = sm_menu->numitems - 1;
+                S_StartSound(NULL, sfx_switch1);
+            }
+        }
+    }
+
+    item = &sm_menu->items[cursorpos];
+
+    switch (item->type)
+    {
+    case SM_TEST:
+    case SM_NUMBER:
+        if (item->type == SM_TEST)
+        {
+            step = (buttons & PAD_RIGHT) ? 1 : ((buttons & PAD_LEFT) ? -1 : 0);
+
+            if (edge & ALL_BUTTONS)
+                sm_menu->action(item->id);
+        }
+        else
+        {
+            step = (buttons & ALL_FORWARD) ? 1 : ((buttons & ALL_BACK) ? -1 : 0);
+        }
+
+        if (!step)
+        {
+            sm_dir = 0;
+            break;
+        }
+
+        /* changes at once, then again after a pause, and quickly while it is held */
+        if (step != sm_dir)
+        {
+            sm_dir = step;
+            sm_rep = 0;
+            sm_first = true;
+        }
+
+        sm_rep -= vblsinframe[0];
+        if (sm_rep <= 0)
+        {
+            sm_rep = sm_first ? 15 : 2;
+            sm_first = false;
+
+            cur = sm_menu->get(item->id);
+            v = cur + step;
+            max = item->max;
+            if (sm_menu->limit && sm_menu->limit(item->id) > 0)
+                max = sm_menu->limit(item->id);
+            if (v > max)
+                v = max;
+            else if (v < item->min)
+                v = item->min;
+
+            if (v != cur)
+            {
+                sm_menu->set(item->id, v);
+                S_StartSound(NULL, item->type == SM_TEST ? sfx_switch2 : sfx_secmove);
+            }
+        }
+        break;
+
+    case SM_CHOICE:
+        step = 0;
+        if (edge & ALL_FORWARD)
+            step = 1;
+        else if (edge & ALL_BACK)
+            step = -1;
+
+        if (step)
+        {
+            v = sm_menu->get(item->id) + step;
+            if (v > item->max)
+                v = 0;
+            else if (v < 0)
+                v = item->max;
+
+            sm_menu->set(item->id, v);
+            S_StartSound(NULL, sfx_switch2);
+        }
+        break;
+
+    case SM_ACTION:
+        if (edge & ALL_BUTTONS)
+            sm_menu->action(item->id);
+        break;
+
+    case SM_RETURN:
+        if (edge & ALL_BUTTONS)
+        {
+            S_StartSound(NULL, sfx_pistol);
+            return ga_exit;
+        }
+        break;
+    }
+
+    return ga_nothing;
+}
+
+static void M_SmallDrawer(void)
+{
+    const smitem_t *item;
+    char buf[8];
+    int i, y;
+
+    ST_DrawString(-1, 20, sm_menu->title, text_alpha | 0xff000000);
+
+    for (i = 0; i < sm_menu->numitems; i++)
+    {
+        item = &sm_menu->items[i];
+        y = SM_TOP + i * SM_SPACING;
+
+        ST_Message(sm_menu->x, y, item->name, text_alpha | 0xff000000);
+
+        if (item->type == SM_NUMBER || item->type == SM_TEST)
+        {
+            M_SmallNumber(buf, sm_menu->get(item->id));
+            ST_Message(sm_menu->valuex, y, buf, text_alpha | 0xffffff00);
+        }
+        else if (item->type == SM_CHOICE)
+        {
+            ST_Message(sm_menu->valuex, y, item->choices[sm_menu->get(item->id)], text_alpha | 0xffffff00);
+        }
+    }
+
+    ST_DrawSymbol(sm_menu->x - 20, SM_TOP + cursorpos * SM_SPACING - 2, 78, text_alpha | 0xffffff00);
+
+    ST_DrawString(-1, 210, "press \x8d to exit", text_alpha | 0xffffff00);
+}
+
+/* runs a small menu from the menu it is opened in */
+static void M_SmallMenu(const smmenu_t *menu)
+{
+    const smmenu_t *prev = sm_menu;
+
+    S_StartSound(NULL, sfx_pistol);
+    M_SaveMenuData();
+
+    sm_menu = menu;
+    MenuCall = M_SmallDrawer;
+    cursorpos = 0;
+    sm_dir = 0;
+    m_vframe1 = 0;
+
+    MiniLoop(M_FadeInStart, M_FadeOutStart, M_SmallTicker, M_MenuGameDrawer);
+
+    sm_menu = prev;
+    M_RestoreMenuData(true);
+}
+
+/* The controls menu */
+
+enum
+{
+    SMC_BINDINGS, SMC_AUTORUN, SMC_LOOKMODE,
+    SMC_SENS1, SMC_DEAD1, SMC_SENS2, SMC_DEAD2,
+    SMC_DEFAULTS, SMC_RETURN
+};
+
+static const char *SmAutorunText[] = { "Off", "On", "Toggle" };
+static const char *SmLookText[] = { "Spring", "Free" };
+
+static const smitem_t SmControlsItems[] =
+{
+    { "Bindings",           SM_ACTION, SMC_BINDINGS, 0, 0,   NULL },
+    { "Autorun:",           SM_CHOICE, SMC_AUTORUN,  0, 2,   SmAutorunText },
+    { "Look Mode:",         SM_CHOICE, SMC_LOOKMODE, 0, 1,   SmLookText },
+    { "Port 1 Sensitivity:", SM_NUMBER, SMC_SENS1,   0, 127, NULL },
+    { "Port 1 Deadzone:",   SM_NUMBER, SMC_DEAD1,    0, 7,   NULL },
+    { "Port 2 Sensitivity:", SM_NUMBER, SMC_SENS2,   0, 127, NULL },
+    { "Port 2 Deadzone:",   SM_NUMBER, SMC_DEAD2,    0, 7,   NULL },
+    { "Defaults",           SM_ACTION, SMC_DEFAULTS, 0, 0,   NULL },
+    { "`Return",            SM_RETURN, SMC_RETURN,   0, 0,   NULL }
+};
+
+static int M_ControlsGet(int id)
+{
+    switch (id)
+    {
+    case SMC_AUTORUN:   return Autorun;
+    case SMC_LOOKMODE:  return LookMode;
+    case SMC_SENS1:     return M_SENSITIVITY;
+    case SMC_DEAD1:     return PlayDeadzone >> 1;   /* stored as 0 to 14 in steps of 2 */
+    case SMC_SENS2:     return Pad2Sensitivity;
+    case SMC_DEAD2:     return Pad2Deadzone >> 1;
+    }
+    return 0;
+}
+
+static void M_ControlsSet(int id, int v)
+{
+    switch (id)
+    {
+    case SMC_AUTORUN:   Autorun = v;            break;
+    case SMC_LOOKMODE:  LookMode = v;           break;
+    case SMC_SENS1:     M_SENSITIVITY = v;      break;
+    case SMC_DEAD1:     PlayDeadzone = v << 1;  break;
+    case SMC_SENS2:     Pad2Sensitivity = v;    break;
+    case SMC_DEAD2:     Pad2Deadzone = v << 1;  break;
+    }
+}
+
+static void M_ControlsAction(int id)
+{
+    if (id == SMC_BINDINGS)
+    {
+        S_StartSound(NULL, sfx_pistol);
+        M_SaveMenuData();
+
+        MenuCall = M_BindingsDrawer;
+        cursorpos = 0;
+        linepos = 0;
+        M_BindingsStart();
+
+        MiniLoop(M_FadeInStart, M_FadeOutStart, M_BindingsTicker, M_MenuGameDrawer);
+        M_RestoreMenuData(true);
+    }
+    else if (id == SMC_DEFAULTS)
+    {
+        S_StartSound(NULL, sfx_switch2);
+        M_SENSITIVITY = 27;
+        PlayDeadzone = 10;
+        Pad2Sensitivity = 27;
+        Pad2Deadzone = 10;
+        LookMode = LOOK_SPRING;
+        I_DefaultBindings();
+    }
+}
+
+static const smmenu_t SmControls =
+{
+    "Controls",
+    SmControlsItems,
+    sizeof(SmControlsItems) / sizeof(SmControlsItems[0]),
+    M_ControlsGet,
+    M_ControlsSet,
+    M_ControlsAction,
+    NULL,
+    48, 208
+};
+
+void M_ControlsMenu(void)
+{
+    M_SmallMenu(&SmControls);
+}
+
+/* The sound menu */
+
+enum { SMS_MUSVOL, SMS_SFXVOL, SMS_MUSIC, SMS_SOUND, SMS_DEFAULT, SMS_RETURN };
+
+static unsigned char SoundTestID = 1;
+
+static const smitem_t SmSoundItems[] =
+{
+    { "Music Volume:", SM_NUMBER, SMS_MUSVOL,  0, 127, NULL },
+    { "Sound Volume:", SM_NUMBER, SMS_SFXVOL,  0, 127, NULL },
+    { "Music Test:",   SM_TEST,   SMS_MUSIC,   1, 1,   NULL },
+    { "Sound Test:",   SM_TEST,   SMS_SOUND,   1, 1,   NULL },
+    { "Default",       SM_ACTION, SMS_DEFAULT, 0, 0,   NULL },
+    { "`Return",       SM_RETURN, SMS_RETURN,  0, 0,   NULL }
+};
+
+static int M_SoundGet(int id)
+{
+    switch (id)
+    {
+    case SMS_MUSVOL:    return MusVolume;
+    case SMS_SFXVOL:    return SfxVolume;
+    case SMS_MUSIC:     if (MusicID < 1) MusicID = 1; return MusicID;
+    case SMS_SOUND:     return SoundTestID;
+    }
+    return 0;
+}
+
+static void M_SoundSet(int id, int v)
+{
+    switch (id)
+    {
+    case SMS_MUSVOL:    MusVolume = v;  wess_master_mus_vol_set(MusVolume);     break;
+    case SMS_SFXVOL:    SfxVolume = v;  wess_master_sfx_vol_set(SfxVolume);     break;
+    case SMS_MUSIC:     MusicID = v;    break;
+    case SMS_SOUND:     SoundTestID = v; break;
+    }
+}
+
+static void M_SoundAction(int id)
+{
+    switch (id)
+    {
+    case SMS_MUSIC:
+        S_StopMusic();
+        S_StartMusic(MusicID + (NUMSFX - 1));
+        break;
+    case SMS_SOUND:
+        S_StartSound(NULL, SoundTestID);
+        break;
+    case SMS_DEFAULT:
+        S_StartSound(NULL, sfx_switch2);
+        SfxVolume = 96;
+        MusVolume = 96;
+        wess_master_mus_vol_set(MusVolume);
+        wess_master_sfx_vol_set(SfxVolume);
+        break;
+    }
+}
+
+static int M_SoundLimit(int id)
+{
+    switch (id)
+    {
+    case SMS_MUSIC: return S_MusicTestMax();
+    case SMS_SOUND: return NUMSFX - 1;
+    }
+    return 0; /* the volumes keep the range of the table */
+}
+
+static const smmenu_t SmSound =
+{
+    "Sound",
+    SmSoundItems,
+    sizeof(SmSoundItems) / sizeof(SmSoundItems[0]),
+    M_SoundGet,
+    M_SoundSet,
+    M_SoundAction,
+    M_SoundLimit,
+    80, 192
+};
+
+void M_SoundMenu(void)
+{
+    M_SmallMenu(&SmSound);
+}
+
+/* The video menu */
+
+enum { SMV_BRIGHT, SMV_BOOST, SMV_CENTER, SMV_FILTER, SMV_BOB, SMV_FLASH, SMV_DEFAULT, SMV_RETURN };
+
+static const char *SmOnOffText[] = { "Off", "On" };
+static const char *SmFilterText[] = { "On", "Off", "Sky" };
+
+static const smitem_t SmVideoItems[] =
+{
+    { "Brightness:",   SM_NUMBER, SMV_BRIGHT, 0, 127, NULL },
+    { "Bright Boost:", SM_CHOICE, SMV_BOOST,  0, 1,   SmOnOffText },
+    { "Center Video",  SM_ACTION, SMV_CENTER, 0, 0,   NULL },
+    { "Filtering:",    SM_CHOICE, SMV_FILTER, 0, 2,   SmFilterText },
+    { "Motion Bob:",   SM_NUMBER, SMV_BOB,    0, 7,   NULL },
+    { "Flash Level:",  SM_NUMBER, SMV_FLASH,  0, 7,   NULL },
+    { "Default",       SM_ACTION, SMV_DEFAULT, 0, 0,  NULL },
+    { "`Return",       SM_RETURN, SMV_RETURN, 0, 0,   NULL }
+};
+
+static int M_VideoGet(int id)
+{
+    switch (id)
+    {
+    case SMV_BRIGHT:    return brightness;
+    case SMV_BOOST:     return BrightBoost ? 1 : 0;
+    case SMV_FILTER:    return TextureFilter;
+    case SMV_BOB:       return MotionBob / 0x24925;     /* 0 to 7 */
+    case SMV_FLASH:     return 7 - FlashLevel;          /* the level works the opposite way behind the scenes */
+    }
+    return 0;
+}
+
+static void M_VideoSet(int id, int v)
+{
+    switch (id)
+    {
+    case SMV_BRIGHT:
+        brightness = v;
+        P_RefreshBrightness();
+        break;
+    case SMV_BOOST:
+        BrightBoost = v;
+        if (BrightBoost)
+            osViSetSpecialFeatures(OS_VI_GAMMA_ON|OS_VI_GAMMA_DITHER_ON|OS_VI_DIVOT_OFF|OS_VI_DITHER_FILTER_OFF);
+        else
+            osViSetSpecialFeatures(OS_VI_GAMMA_OFF|OS_VI_GAMMA_DITHER_OFF|OS_VI_DIVOT_OFF|OS_VI_DITHER_FILTER_OFF);
+        break;
+    case SMV_FILTER:    TextureFilter = v;          break;
+    case SMV_BOB:       MotionBob = v * 0x24925;    break;
+    case SMV_FLASH:     FlashLevel = 7 - v;         break;
+    }
+}
+
+static void M_VideoAction(int id)
+{
+    if (id == SMV_DEFAULT)
+    {
+        S_StartSound(NULL, sfx_switch2);
+
+        /* the values the game starts with (the screen position is set in Center Video) */
+        brightness = 60;
+        P_RefreshBrightness();
+
+        BrightBoost = 0;
+        osViSetSpecialFeatures(OS_VI_GAMMA_OFF|OS_VI_GAMMA_DITHER_OFF|OS_VI_DIVOT_OFF|OS_VI_DITHER_FILTER_OFF);
+
+        TextureFilter = 0;
+        MotionBob = 0x100003;
+        FlashLevel = 0;
+    }
+    else if (id == SMV_CENTER)
+    {
+        S_StartSound(NULL, sfx_pistol);
+        M_SaveMenuData();
+
+        MenuCall = M_CenterDisplayDrawer;
+
+        MiniLoop(M_FadeInStart, M_FadeOutStart, M_CenterDisplayTicker, M_MenuGameDrawer);
+        M_RestoreMenuData(true);
+    }
+}
+
+static const smmenu_t SmVideo =
+{
+    "Video",
+    SmVideoItems,
+    sizeof(SmVideoItems) / sizeof(SmVideoItems[0]),
+    M_VideoGet,
+    M_VideoSet,
+    M_VideoAction,
+    NULL,
+    80, 192
+};
+
+void M_VideoMenu(void)
+{
+    M_SmallMenu(&SmVideo);
+}
+
+/* The display menu */
+
+enum { SMD_MESSAGES, SMD_STATUS, SMD_STATS, SMD_BLOOD, SMD_COLORED, SMD_MARGIN, SMD_DEFAULT, SMD_RETURN };
+
+static const char *SmBloodText[] = { "Red", "Green", "Dust", "Combo" };
+
+static const smitem_t SmDisplayItems[] =
+{
+    { "Messages:",    SM_CHOICE, SMD_MESSAGES, 0, 1, SmOnOffText },
+    { "Status Bar:",  SM_CHOICE, SMD_STATUS,   0, 1, SmOnOffText },
+    { "Map Stats:",   SM_CHOICE, SMD_STATS,    0, 1, SmOnOffText },
+    { "Blood Style:", SM_CHOICE, SMD_BLOOD,    0, 3, SmBloodText },
+    { "Colored HUD:", SM_CHOICE, SMD_COLORED,  0, 1, SmOnOffText },
+    { "HUD Margin:",  SM_NUMBER, SMD_MARGIN,   1, 4, NULL },
+    { "Default",      SM_ACTION, SMD_DEFAULT,  0, 0, NULL },
+    { "`Return",      SM_RETURN, SMD_RETURN,   0, 0, NULL }
+};
+
+static int M_DisplayGet(int id)
+{
+    switch (id)
+    {
+    case SMD_MESSAGES:  return enable_messages ? 1 : 0;
+    case SMD_STATUS:    return enable_statusbar ? 1 : 0;
+    case SMD_STATS:     return ShowStats ? 1 : 0;
+    case SMD_BLOOD:     return BloodStyle;
+    case SMD_COLORED:   return ColoredHUD ? 1 : 0;
+    case SMD_MARGIN:    return HUDMargin / 5;           /* the margin goes in steps of 5, from 5 to 20 */
+    }
+    return 0;
+}
+
+static void M_DisplaySet(int id, int v)
+{
+    switch (id)
+    {
+    case SMD_MESSAGES:  enable_messages = v;    break;
+    case SMD_STATUS:    enable_statusbar = v;   break;
+    case SMD_STATS:     ShowStats = v;          break;
+    case SMD_BLOOD:     BloodStyle = v;         break;
+    case SMD_COLORED:   ColoredHUD = v;         break;
+    case SMD_MARGIN:    HUDMargin = v * 5;      break;
+    }
+}
+
+static void M_DisplayAction(int id)
+{
+    if (id == SMD_DEFAULT)
+    {
+        S_StartSound(NULL, sfx_switch2);
+
+        enable_messages = true;
+        enable_statusbar = true;
+
+        BloodStyle = 3;
+        ColoredHUD = 1;
+        ShowStats = 1;
+        HUDMargin = 20;
+    }
+}
+
+static const smmenu_t SmDisplay =
+{
+    "Display",
+    SmDisplayItems,
+    sizeof(SmDisplayItems) / sizeof(SmDisplayItems[0]),
+    M_DisplayGet,
+    M_DisplaySet,
+    M_DisplayAction,
+    NULL,
+    80, 192
+};
+
+void M_DisplayMenu(void)
+{
+    M_SmallMenu(&SmDisplay);
 }

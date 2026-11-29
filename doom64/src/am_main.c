@@ -205,7 +205,7 @@ void AM_Control (player_t *player) // 800004F4
 
     /* the map is moved with these, not the player */
     ticactions[0] &= ~(VB_TURNL | VB_TURNR | VB_FORWARD | VB_BACK | VB_STRAFEL | VB_STRAFER | 0xffff);
-    pa_fwd = pa_strafe = pa_turn = pa_look = 0;
+    pa_fwd = pa_strafe = pa_turn = pa_look = pa_lookrate = 0;
 }
 
 /*

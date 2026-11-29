@@ -871,6 +871,8 @@ extern char SfxVolume;               // 8005A7C0
 extern char MusVolume;               // 8005A7C4
 extern char brightness;              // 8005A7C8
 extern char PlayDeadzone;              // Controller deadzone adjustment
+extern char Pad2Deadzone;              // the same for port 2
+extern char Pad2Sensitivity;           // sensitivity for port 2
 extern char M_SENSITIVITY;           // 8005A7CC
 extern int MotionBob;				// Video motion bob level - 16 pixels of bob is 0x100000
 extern char FlashLevel;				// Flash reduction parameter
@@ -912,11 +914,11 @@ void M_MenuClearCall(int exit); // 80008E6C
 
 void M_MenuTitleDrawer(void); // 80008E7C
 void M_FeaturesDrawer(void); // 800091C0
-void M_VolumeDrawer(void); // 800095B4
+void M_SoundMenu(void);
 void M_MemoryPakDrawer(void); // Memory pak menu
-void M_ControlsDrawer(void); // 80009738
-void M_VideoDrawer(void); // New menu for extra video options
-void M_DisplayDrawer(void); // 80009884
+void M_ControlsMenu(void);
+void M_VideoMenu(void);
+void M_DisplayMenu(void);
 
 void M_DrawBackground(int x, int y, int color, char *name); // 80009A68
 void M_DrawOverlay(int x, int y, int w, int h, int color); // 80009F58
@@ -1419,7 +1421,8 @@ enum
 
 extern int ticactions[MAXPLAYERS];
 extern int oldticactions[MAXPLAYERS];
-extern int pa_fwd, pa_strafe, pa_turn, pa_look;
+extern int pa_fwd, pa_strafe, pa_look;
+extern int pa_turn, pa_lookrate; /* the turn and the free look of the sticks, scaled by the sensitivity of the controller they came from */
 extern boolean pad2_active;
 int I_BuildActions(int raw);
 void I_PollInputs(byte *down);

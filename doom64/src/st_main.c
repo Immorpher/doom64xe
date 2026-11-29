@@ -548,7 +548,7 @@ void ST_Message(int x,int y,const char *text,int color) // 8002A36C
             if(c >= 'a' && c <= 'z')
                 c -= (26 + 6);
 
-            if (c >= '!' && c <= '_')
+            if (c >= '!' && c <= '`') /* the last glyph, a small left arrow, is '`' */
             {
                 if ((c - '!') < 32)
                     t = 0;

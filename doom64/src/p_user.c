@@ -462,8 +462,8 @@ void P_BuildMove (player_t *player) // 80022154
                 look_held = 0;
             }
 
-            if (pa_look)
-                lt += ((((M_SENSITIVITY<<3) + 17) * pa_look) / 80) << 17;
+            if (pa_lookrate)
+                lt += (pa_lookrate / 80) << 17;
 
             /* applied every frame, with the turning */
             player->lookrate = lt / 2;
@@ -599,7 +599,7 @@ void P_BuildMove (player_t *player) // 80022154
 	/* the second controller's turning (a stick or the mouse), the same rate scale as the stick */
 	if (pa_turn)
 	{
-		player->angleturn -= ((((M_SENSITIVITY<<3) + 17) * pa_turn) / 80) << 17;
+		player->angleturn -= (pa_turn / 80) << 17;
 	}
 
 	/* */
