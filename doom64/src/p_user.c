@@ -6,6 +6,7 @@
 #include "texts.h"
 
 #define MAXMOCKTIME     900
+#define MOCKMSGTICS     (MSGTICS*2)     /* how long a mock text stays on screen: twice a normal message */
 int deathmocktics; // 800A56A0
 
 fixed_t 		forwardmove[2] = {0xE000, 0x16000}; // 8005B060
@@ -936,7 +937,7 @@ void P_DeathThink (player_t *player) // 80022914
 
         if (nmock > 0)
         {
-            player->messagetic[MSG_NEW] = MSGTICS;
+            player->messagetic[MSG_NEW] = MOCKMSGTICS;
             player->message[MSG_NEW] = (char *)TX_Mock(mock % nmock);
             player->messagecolor[MSG_NEW] = 0xFF000000;
         }
