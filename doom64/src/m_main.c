@@ -10,12 +10,19 @@ extern void P_RefreshBrightness(void);
 //intermission
 int DrawerStatus;
 
-/* the 15 actions of the binding menu, in the order of ACT_* (from 1) */
+/* the lines of the binding menu: the text of each and the action (ACT_*) it binds */
 const char *ActionText[NUMACTIONS - 1] =
 {
     "Shoot", "Use", "Weapon Up", "Weapon Down", "Menu", "Automap", "Speed",
-    "Forward", "Backward", "Strafe Left", "Strafe Right",
+    "Forward", "Backward", "Strafe Left", "Strafe Right", "Strafe Swap",
     "Look Up", "Look Down", "Turn Left", "Turn Right"
+};
+
+static const byte ActionRow[NUMACTIONS - 1] =
+{
+    ACT_SHOOT, ACT_USE, ACT_WEAPUP, ACT_WEAPDOWN, ACT_MENU, ACT_AUTOMAP, ACT_SPEED,
+    ACT_FORWARD, ACT_BACKWARD, ACT_STRAFEL, ACT_STRAFER, ACT_STRAFESWAP,
+    ACT_LOOKUP, ACT_LOOKDOWN, ACT_TURNL, ACT_TURNR
 };
 
 #define M_TXT00	"Bindings"
@@ -2763,7 +2770,7 @@ int M_BindingsTicker(void)
         {
             if (down[n] && !bind_prev[n])
             {
-                I_SetBinding(n, cursorpos + 1);
+                I_SetBinding(n, ActionRow[cursorpos]);
                 S_StartSound(NULL, sfx_switch2);
                 bind_waiting = false;
                 break;
@@ -2823,7 +2830,7 @@ int M_BindingsTicker(void)
     }
     else if ((down[IN_CLEFT] && !bind_prev[IN_CLEFT]) || (down[NUMINPUTS + IN_CLEFT] && !bind_prev[NUMINPUTS + IN_CLEFT]))
     {
-        I_ClearAction(cursorpos + 1);
+        I_ClearAction(ActionRow[cursorpos]);
         S_StartSound(NULL, sfx_switch2);
     }
 
@@ -2852,7 +2859,7 @@ void M_BindingsDrawer(void)
         x = 146;
         for (n = 0; n < 2 * NUMINPUTS; n++)
         {
-            if (I_GetBinding(n) == i + 1 && x < 290)
+            if (I_GetBinding(n) == ActionRow[i] && x < 290)
                 x += ST_DrawButton(x, y, n / NUMINPUTS, n % NUMINPUTS, text_alpha | 0xffffff00) + 3;
         }
     }

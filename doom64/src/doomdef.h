@@ -1388,6 +1388,7 @@ enum
     ACT_SHOOT, ACT_USE, ACT_WEAPUP, ACT_WEAPDOWN, ACT_MENU, ACT_AUTOMAP, ACT_SPEED,
     ACT_FORWARD, ACT_BACKWARD, ACT_STRAFEL, ACT_STRAFER,
     ACT_LOOKUP, ACT_LOOKDOWN, ACT_TURNL, ACT_TURNR,
+    ACT_STRAFESWAP,     /* held: turning strafes and strafing turns. Last, so saved bindings keep their numbers */
     NUMACTIONS
 };
 

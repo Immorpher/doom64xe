@@ -3,7 +3,7 @@
 /*
  * Input actions.
  *
- * The game does not read buttons, it reads actions: the 15 things the player can do (shoot, use,
+ * The game does not read buttons, it reads actions: the 16 things the player can do (shoot, use,
  * move ...). Each input of each controller (18 per controller: the buttons, the pad and the analog
  * stick, which is the movement of the N64 mouse) has a binding (InputBind), so an action can be on
  * several inputs and an input does one action. The binding menu edits them.
@@ -113,6 +113,52 @@ static void I_UpdatePad2(void)
 }
 
 /*
+ * Strafe Swap (ACT_STRAFESWAP) is held on any input of either controller: turning strafes and
+ * strafing turns. It is done here, on the action of each input (buttons and sticks alike, so the
+ * sticks keep their own sensitivity), and never reaches the game as an action. Demos are played
+ * the old way, where the strafe button of the controller menu (VB_STRAFEMOD) is read by the game.
+ */
+static boolean swap_held;
+
+static int I_Swapped(int act)
+{
+    if (!swap_held)
+        return act;
+
+    switch (act)
+    {
+    case ACT_STRAFEL:   return ACT_TURNL;
+    case ACT_STRAFER:   return ACT_TURNR;
+    case ACT_TURNL:     return ACT_STRAFEL;
+    case ACT_TURNR:     return ACT_STRAFER;
+    }
+    return act;
+}
+
+/* is an input of the swap action held on this controller (same thresholds as the actions) */
+static boolean I_SwapOn(int c, unsigned int b, int sx, int sy)
+{
+    const byte *bind = InputBind[c];
+    int dz = c ? Pad2Deadzone : PlayDeadzone;
+    int v[4], i;
+
+    for (i = 0; i < 14; i++)
+    {
+        if ((b & input_mask[i]) && bind[i] == ACT_STRAFESWAP)
+            return true;
+    }
+
+    v[0] = sy;  v[1] = -sy;  v[2] = -sx;  v[3] = sx;
+
+    for (i = 0; i < 4; i++)
+    {
+        if (bind[IN_AUP + i] == ACT_STRAFESWAP && v[i] >= dz && v[i] >= PAD_THRESH)
+            return true;
+    }
+    return false;
+}
+
+/*
  * What one controller does: its buttons (PAD_* in the top 16 bits) and sticks go through its
  * bindings. The digital actions are added to the word in v, the analog ones to pa_*.
  */
@@ -126,8 +172,8 @@ static void I_ApplyBindings(int c, unsigned int b, int sx, int sy, unsigned int 
 
     for (i = 0; i < 14; i++)
     {
-        if ((b & input_mask[i]) && bind[i])
-            *v |= 1u << (32 - bind[i]);
+        if ((b & input_mask[i]) && bind[i] && bind[i] != ACT_STRAFESWAP)
+            *v |= 1u << (32 - I_Swapped(bind[i]));
     }
 
     /* a mouse reports how far it moved in the stick fields, so it works as a stick */
@@ -151,7 +197,7 @@ static void I_ApplyBindings(int c, unsigned int b, int sx, int sy, unsigned int 
         if (m > 127)
             m = 127;
 
-        switch (bind[IN_AUP + i])
+        switch (I_Swapped(bind[IN_AUP + i]))
         {
         case ACT_FORWARD:   pa_fwd += m;    break;
         case ACT_BACKWARD:  pa_fwd -= m;    break;
@@ -162,10 +208,11 @@ static void I_ApplyBindings(int c, unsigned int b, int sx, int sy, unsigned int 
         case ACT_TURNL:     pa_turn -= m * sens;    break;
         case ACT_TURNR:     pa_turn += m * sens;    break;
         case ACT_NONE:      break;
+        case ACT_STRAFESWAP: break;
         default:
             /* a button action on an analog input: pressed past a threshold */
             if (m >= PAD_THRESH)
-                *v |= 1u << (32 - bind[IN_AUP + i]);
+                *v |= 1u << (32 - I_Swapped(bind[IN_AUP + i]));
             break;
         }
     }
@@ -194,9 +241,19 @@ int I_BuildActions(int raw)
     }
 
     v = 0;
-    I_ApplyBindings(0, raw & 0xffff0000, (signed char)((raw >> 8) & 0xff), (signed char)(raw & 0xff), &v);
-
     I_UpdatePad2();
+
+    /* the swap is read first: it changes what every input of both controllers does */
+    swap_held = I_SwapOn(0, raw & 0xffff0000, (signed char)((raw >> 8) & 0xff), (signed char)(raw & 0xff));
+    if (pad2_active)
+    {
+        OSContPad *p = (OSContPad *)gamepad_data + 1;
+
+        if (I_SwapOn(1, ((unsigned int)p->button) << 16, p->stick_x, p->stick_y))
+            swap_held = true;
+    }
+
+    I_ApplyBindings(0, raw & 0xffff0000, (signed char)((raw >> 8) & 0xff), (signed char)(raw & 0xff), &v);
 
     if (pad2_active)
     {
@@ -296,20 +353,34 @@ void I_EnsureMenuBound(void)
 }
 
 /*
- * The bindings in a settings entry: 36 values of 4 bits (an action is 0 to 15), controller 1's 18
+ * The bindings in a settings entry: 36 values of 4 bits (the action, 0 to 15), controller 1's 18
  * inputs and then controller 2's. The first 32 go in the 16 bytes that are at the end of the entry
  * (ext), the last 4 in bytes 1 and 2 of its start (head). Byte 0 of head is for the entry's marker.
+ * An action is 0 to 16, so a fifth bit for each input is kept in the free bytes 10 to 13 of head
+ * (inputs 0 to 31) and the low half of byte 14 (inputs 32 to 35). It is only set for action 16
+ * (Strafe Swap), so entries saved before it was added still read the same.
  */
 void I_EncodeBindings(byte *head, byte *ext)
 {
     int n, v;
 
     head[1] = head[2] = 0;
+    head[10] = head[11] = head[12] = head[13] = 0;
+    head[14] &= 0xF0;
     D_memset(ext, 0, 16);
 
     for (n = 0; n < 2 * NUMINPUTS; n++)
     {
-        v = InputBind[n / NUMINPUTS][n % NUMINPUTS] & 0xF;
+        v = InputBind[n / NUMINPUTS][n % NUMINPUTS];
+
+        if (v & 0x10)
+        {
+            if (n < 32)
+                head[10 + (n >> 3)] |= 1 << (n & 7);
+            else
+                head[14] |= 1 << (n - 32);
+        }
+        v &= 0xF;
 
         if (n < 32)
             ext[n >> 1] |= (n & 1) ? (v << 4) : v;
@@ -328,6 +399,14 @@ void I_DecodeBindings(byte *head, byte *ext)
             v = (ext[n >> 1] >> ((n & 1) ? 4 : 0)) & 0xF;
         else
             v = (head[1 + ((n - 32) >> 1)] >> ((n & 1) ? 4 : 0)) & 0xF;
+
+        if (n < 32)
+            v |= ((head[10 + (n >> 3)] >> (n & 7)) & 1) << 4;
+        else
+            v |= ((head[14] >> (n - 32)) & 1) << 4;
+
+        if (v >= NUMACTIONS)
+            v = ACT_NONE;
 
         InputBind[n / NUMINPUTS][n % NUMINPUTS] = v;
     }
