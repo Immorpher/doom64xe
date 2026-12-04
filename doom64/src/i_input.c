@@ -58,7 +58,7 @@ static const unsigned int legacy_bit[13] =
         ACT_STRAFER,    /* R */ \
         ACT_SHOOT,      /* Z */ \
         ACT_AUTOMAP,    /* C up */ \
-        ACT_NONE,       /* C down */ \
+        ACT_STRAFESWAP, /* C down: the manual's Strafe On */ \
         ACT_SPEED,      /* C left */ \
         ACT_USE,        /* C right */ \
         ACT_FORWARD,    /* D up */ \
