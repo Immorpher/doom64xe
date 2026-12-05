@@ -316,6 +316,7 @@ char BloodStyle = 3; // Blood style: red, green, dust, combo
 boolean ColoredHUD = true; // Hud color
 boolean ShowStats = true; // Automap stats
 boolean SettingsMode = false; // Turn on settings mode when trying to save settings
+boolean UpdatedPalettes = true;	// Palette option: Original / Updated enemy palettes
 char HUDMargin = 20;			// [Immorpher] Margin for HUD
 char ShowFPS = 0;				// Show the frame rate in the upper right corner
 
@@ -420,6 +421,7 @@ void M_EncodeConfig(void)
     SavedConfig[10] = SavedConfig[11] = SavedConfig[12] = SavedConfig[13] = 0;
 
     SavedConfig[14] = 0;
+    SavedConfig[14] += (!UpdatedPalettes) & 0x1; // 1 = Original palettes (inverted so old saves read as Updated)
     SavedConfig[14] += (TextureFilter & 0x3) << 4; //0-2
     SavedConfig[14] += (Autorun & 0x3) << 6; //0-2
     
@@ -427,6 +429,25 @@ void M_EncodeConfig(void)
 	SavedConfig[15] += (FlashLevel & 0x7) << 3; //0-7 - 3 bits
     SavedConfig[15] += (ColoredHUD & 0x1) << 6; // 0-1 - 1bit
     SavedConfig[15] += (BrightBoost & 0x1) << 7; // 0-1 - 1bit
+}
+
+/* Palette used by a thing type. With the Updated palettes the Spectre, Nightmare Imp
+   and Shotgun guy use the second palette (PALSARG2, PALTROO2, PALPOSS2) of their sprites. */
+int R_MobjPalette(int type)
+{
+    int palette = mobjinfo[type].palette;
+
+    if (UpdatedPalettes && palette == 1)
+    {
+        switch (type)
+        {
+        case MT_DEMON2:
+        case MT_IMP2:
+        case MT_POSSESSED2:
+            return 2;
+        }
+    }
+    return palette;
 }
 
 void M_DecodeConfig(int mode) // mode: 0 level save (no controller settings), 1 older settings entry, 2 settings entry
@@ -460,6 +481,7 @@ void M_DecodeConfig(int mode) // mode: 0 level save (no controller settings), 1 
 	ShowStats = (SavedConfig[7] >> 7) & 0x1;
 
     TextureFilter = (SavedConfig[14] >> 4) & 0x3;
+    UpdatedPalettes = !(SavedConfig[14] & 0x1);
 	
     MotionBob = (SavedConfig[15] & 0x7)*0x24925; //0-7
     FlashLevel = (SavedConfig[15] >> 3) & 0x7; //0-7
@@ -2320,7 +2342,7 @@ int M_SavePakTicker(void) // 8000A804
 				// a game save does not hold the controller setup, that is in the settings
 				SavedConfig[0] = SavedConfig[1] = SavedConfig[2] = 0;
 				SavedConfig[8] = SavedConfig[9] = SavedConfig[10] = SavedConfig[11] = SavedConfig[12] = SavedConfig[13] = 0;
-				SavedConfig[14] &= 0xF0;
+				SavedConfig[14] &= 0xF1;
 				D_memcpy(&Pak_Data[cursorpos * 32], &SavedConfig, 16);
 
 				// save the next password data in text format
@@ -3408,8 +3430,9 @@ void M_VideoMenu(void)
 
 /* The display menu */
 
-enum { SMD_MESSAGES, SMD_STATUS, SMD_STATS, SMD_BLOOD, SMD_COLORED, SMD_MARGIN, SMD_DEFAULT, SMD_RETURN };
+enum { SMD_MESSAGES, SMD_STATUS, SMD_STATS, SMD_BLOOD, SMD_COLORED, SMD_MARGIN, SMD_PALETTE, SMD_DEFAULT, SMD_RETURN };
 
+static const char *SmPaletteText[] = { "Original", "Updated" };
 static const char *SmBloodText[] = { "Red", "Green", "Dust", "Combo" };
 
 static const smitem_t SmDisplayItems[] =
@@ -3420,6 +3443,7 @@ static const smitem_t SmDisplayItems[] =
     { "Blood Style:", SM_CHOICE, SMD_BLOOD,    0, 3, SmBloodText },
     { "Colored HUD:", SM_CHOICE, SMD_COLORED,  0, 1, SmOnOffText },
     { "HUD Margin:",  SM_NUMBER, SMD_MARGIN,   1, 4, NULL },
+    { "Palette:",     SM_CHOICE, SMD_PALETTE,  0, 1, SmPaletteText },
     { "Default",      SM_ACTION, SMD_DEFAULT,  0, 0, NULL },
     { "`Return",      SM_RETURN, SMD_RETURN,   0, 0, NULL }
 };
@@ -3433,6 +3457,7 @@ static int M_DisplayGet(int id)
     case SMD_STATS:     return ShowStats ? 1 : 0;
     case SMD_BLOOD:     return BloodStyle;
     case SMD_COLORED:   return ColoredHUD ? 1 : 0;
+    case SMD_PALETTE:   return UpdatedPalettes ? 1 : 0;
     case SMD_MARGIN:    return HUDMargin / 5;           /* the margin goes in steps of 5, from 5 to 20 */
     }
     return 0;
@@ -3448,6 +3473,7 @@ static void M_DisplaySet(int id, int v)
     case SMD_BLOOD:     BloodStyle = v;         break;
     case SMD_COLORED:   ColoredHUD = v;         break;
     case SMD_MARGIN:    HUDMargin = v * 5;      break;
+    case SMD_PALETTE:   UpdatedPalettes = v;    break;
     }
 }
 
@@ -3464,6 +3490,7 @@ static void M_DisplayAction(int id)
         ColoredHUD = 1;
         ShowStats = 1;
         HUDMargin = 20;
+        UpdatedPalettes = true;
     }
 }
 

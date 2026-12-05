@@ -805,7 +805,7 @@ void BufferedDrawSprite(int type, state_t *state, int rotframe, int color, int x
 
         if (data->cmpsize & 1)
         {
-            paldata = (byte *)(W_CacheLumpNum(((mobjinfo[type].palette + lump) -
+            paldata = (byte *)(W_CacheLumpNum(((R_MobjPalette(type) + lump) -
                                     (data->cmpsize >> 1)), PU_CACHE)) + 8;
         }
         else

@@ -892,6 +892,8 @@ extern boolean ColoredHUD; // Colored HUD option
 extern boolean ShowStats; // Show map stats on automap
 extern boolean runintroduction; 	// Introduction text
 extern short LightningFlash;			// Lightning flash value
+extern boolean UpdatedPalettes;	// Palette option: true = updated enemy palettes
+int R_MobjPalette(int type);	// Palette index of a thing type, honouring the Palette option
 extern char HUDMargin;			// Margin for HUD
 extern char ShowFPS;			// Show the frame rate
 

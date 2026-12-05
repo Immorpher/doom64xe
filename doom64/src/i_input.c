@@ -366,7 +366,7 @@ void I_EncodeBindings(byte *head, byte *ext)
 
     head[1] = head[2] = 0;
     head[10] = head[11] = head[12] = head[13] = 0;
-    head[14] &= 0xF0;
+    head[9] &= ~0x78;      /* bits 3-6 of byte 9 hold the 5th bits of inputs 32-35 */
     D_memset(ext, 0, 16);
 
     for (n = 0; n < 2 * NUMINPUTS; n++)
@@ -378,7 +378,7 @@ void I_EncodeBindings(byte *head, byte *ext)
             if (n < 32)
                 head[10 + (n >> 3)] |= 1 << (n & 7);
             else
-                head[14] |= 1 << (n - 32);
+                head[9] |= 8 << (n - 32);
         }
         v &= 0xF;
 
@@ -403,7 +403,7 @@ void I_DecodeBindings(byte *head, byte *ext)
         if (n < 32)
             v |= ((head[10 + (n >> 3)] >> (n & 7)) & 1) << 4;
         else
-            v |= ((head[14] >> (n - 32)) & 1) << 4;
+            v |= ((head[9] >> (3 + n - 32)) & 1) << 4;
 
         if (v >= NUMACTIONS)
             v = ACT_NONE;

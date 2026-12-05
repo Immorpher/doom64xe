@@ -1265,7 +1265,7 @@ void R_RenderThings(subsector_t *sub) // 80028248
             // palette lump, embedded ones by the sprite lump (negative, so they never
             // collide).
             if ((compressed < 0) && (data->cmpsize & 1))
-                palkey = (lump - (data->cmpsize >> 1)) + thing->info->palette;
+                palkey = (lump - (data->cmpsize >> 1)) + R_MobjPalette(thing->type);
             else
                 palkey = -(lump + 1);
 
